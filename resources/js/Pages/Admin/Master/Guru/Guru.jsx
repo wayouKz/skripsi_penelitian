@@ -459,9 +459,10 @@ export default function Guru() {
 
                     {/* Guru Mapel */}
                     {activeMenu === "guru_mapel" && (
-                        <div className="bg-white shadow sm:rounded-lg p-6">
-                            <div className="flex justify-between items-end mb-4">
-                                <div className="w-1/2 sm:w-1/3">
+                        <div className="bg-white shadow sm:rounded-lg p-4 sm:p-6">
+                            <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                                {/* Select tahun ajaran: penuh di mobile, 1/3 di sm ke atas */}
+                                <div className="w-full sm:w-1/3">
                                     <InputLabel value="Pilih Tahun Ajaran" />
                                     <AppSelect
                                         menuPortalTarget={document.body}
@@ -503,12 +504,13 @@ export default function Guru() {
                                     />
                                 </div>
 
-                                <div className="flex items-center gap-2">
+                                {/* Tombol: bertumpuk & penuh di mobile, berjajar di sm ke atas */}
+                                <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
                                     <PrimaryButton
                                         onClick={() =>
                                             openModalPdf("guru_mapel")
                                         }
-                                        className="h-10 bg-red-600 hover:bg-red-700 focus:bg-red-700 active:bg-red-800"
+                                        className="h-10 w-full justify-center bg-red-600 hover:bg-red-700 focus:bg-red-700 active:bg-red-800 sm:w-auto"
                                         disabled={!selectedTahunAjaran}
                                     >
                                         Cetak SK{" "}
@@ -523,13 +525,14 @@ export default function Guru() {
                                                 data: null,
                                             })
                                         }
-                                        className="h-10"
+                                        className="h-10 w-full justify-center sm:w-auto"
                                     >
                                         <i className="fa fa-users-cog mr-2"></i>{" "}
                                         Kelola Guru Mata Pelajaran
                                     </PrimaryButton>
                                 </div>
                             </div>
+
                             <DataTable
                                 columns={columnsMapel}
                                 data={data.mapel}

@@ -4,13 +4,14 @@ import {
     DragOverlay,
     useSensor,
     useSensors,
-    PointerSensor,
+    MouseSensor,
+    TouchSensor,
 } from "@dnd-kit/core";
 import axios from "axios";
 import { useAlert } from "@/Components/AlertContext";
 import { driver } from "driver.js";
 import "driver.js/dist/driver.css";
-import DroppableMapelRow from "./partials/DroppableMapelRow";
+import DroppableMapelRow, { MapelTable } from "./partials/DroppableMapelRow";
 import DraggableGuru from "./partials/DraggableGuru";
 import DragGhost from "./partials/DragGhost";
 import {
@@ -28,6 +29,8 @@ import TextInput from "@/Components/TextInput";
 /* ------------------------------------------------------------------ */
 /* Panel guru: state `search` dipisah supaya ketikan tidak me-render   */
 /* ulang seluruh modal & tabel mapel.                                  */
+/* Mobile : panel di atas, tinggi tetap, daftar 2 kolom                */
+/* Desktop: panel di kiri, lebar 16rem                                 */
 /* ------------------------------------------------------------------ */
 const GuruPanel = memo(function GuruPanel({ guruList, loading }) {
     const [search, setSearch] = useState("");
@@ -42,10 +45,10 @@ const GuruPanel = memo(function GuruPanel({ guruList, loading }) {
     return (
         <aside
             id="tour-panel-guru"
-            className="w-64 flex-shrink-0 flex flex-col bg-white border border-gray-200 rounded-xl overflow-hidden shadow-sm"
+            className="flex h-44 w-full flex-shrink-0 flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm md:h-auto md:w-64"
         >
-            <div className="px-4 pt-4 pb-3 border-b border-gray-100">
-                <p className="text-[11px] font-semibold uppercase tracking-widest text-gray-400 mb-2">
+            <div className="border-b border-gray-100 px-3 pb-2 pt-3 md:px-4 md:pb-3 md:pt-4">
+                <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-widest text-gray-400 md:mb-2">
                     Daftar Guru
                 </p>
                 <TextInput
@@ -55,7 +58,7 @@ const GuruPanel = memo(function GuruPanel({ guruList, loading }) {
                     placeholder="Cari guru…"
                 />
             </div>
-            <div className="flex-1 overflow-y-auto py-2 px-2 space-y-1">
+            <div className="grid min-h-0 flex-1 grid-cols-2 content-start gap-1 overflow-y-auto px-2 py-2 md:block md:space-y-1">
                 {loading ? (
                     <GuruSkeletonList />
                 ) : (
@@ -79,13 +82,13 @@ const TotalJamFooter = memo(function TotalJamFooter({ total }) {
     ];
 
     return (
-        <div className="flex flex-col sm:flex-row justify-between items-center bg-gray-50 px-5 py-3 border border-gray-200 text-xs text-gray-600 rounded-xl mt-4 gap-3 shadow-sm">
-            <div className="flex items-center gap-2 justify-end">
+        <div className="mt-3 flex flex-col items-center justify-between gap-3 rounded-xl border border-gray-200 bg-gray-50 px-3 py-3 text-xs text-gray-600 shadow-sm sm:flex-row md:mt-4 md:px-5">
+            <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-end">
                 <small className="font-bold text-gray-800">Total Jam :</small>
                 {items.map((it) => (
                     <span
                         key={it.label}
-                        className="bg-white px-3 py-1 rounded-md border border-gray-200 shadow-sm text-gray-700"
+                        className="rounded-md border border-gray-200 bg-white px-3 py-1 text-gray-700 shadow-sm"
                     >
                         {it.label}:{" "}
                         <strong className="font-bold text-primary-600">
@@ -108,9 +111,9 @@ const GuruSkeletonList = memo(function GuruSkeletonList({ count = 10 }) {
             {Array.from({ length: count }).map((_, i) => (
                 <div
                     key={i}
-                    className="flex items-center gap-2 px-3 py-2 rounded-lg border border-gray-100 bg-white animate-pulse"
+                    className="flex animate-pulse items-center gap-2 rounded-lg border border-gray-100 bg-white px-3 py-2"
                 >
-                    <div className="h-6 w-6 rounded-full bg-gray-200 flex-shrink-0" />
+                    <div className="h-6 w-6 flex-shrink-0 rounded-full bg-gray-200" />
                     <div
                         className="h-3 rounded bg-gray-200"
                         style={{ width: `${55 + ((i * 17) % 35)}%` }}
@@ -125,8 +128,8 @@ const MapelSkeletonRows = memo(function MapelSkeletonRows({ count = 8 }) {
     return (
         <>
             {Array.from({ length: count }).map((_, i) => (
-                <tr key={i} className="animate-pulse">
-                    <td className="w-56 px-5 py-4 align-top">
+                <tr key={i} className="block animate-pulse md:table-row">
+                    <td className="block w-full px-3 pb-1 pt-3 align-top md:table-cell md:w-56 md:px-5 md:py-4">
                         <div className="flex items-center gap-3">
                             <div className="h-4 w-4 rounded bg-gray-200" />
                             <div
@@ -135,13 +138,13 @@ const MapelSkeletonRows = memo(function MapelSkeletonRows({ count = 8 }) {
                             />
                         </div>
                     </td>
-                    <td className="px-5 py-4">
+                    <td className="block px-3 pb-3 md:table-cell md:px-5 md:py-4">
                         <div className="flex flex-wrap gap-2">
                             {Array.from({ length: (i % 3) + 1 }).map(
                                 (__, j) => (
                                     <div
                                         key={j}
-                                        className="h-9 w-72 rounded-lg bg-gray-100 border border-gray-200"
+                                        className="h-9 w-full rounded-lg border border-gray-200 bg-gray-100 md:w-72"
                                     />
                                 ),
                             )}
@@ -296,8 +299,13 @@ export default function MappingGuruMapel({
 
     /* ------------------------------ DND ------------------------------- */
 
+    // Mouse: geser 5px. Sentuh: tahan 200ms dulu, supaya scroll biasa
+    // (menggeser daftar dengan jari) tidak ikut memicu drag.
     const sensors = useSensors(
-        useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+        useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
+        useSensor(TouchSensor, {
+            activationConstraint: { delay: 200, tolerance: 8 },
+        }),
     );
 
     const guruMap = useMemo(() => {
@@ -488,6 +496,10 @@ export default function MappingGuruMapel({
     /* -------------------------------- TOUR ---------------------------- */
 
     const startTour = useCallback(() => {
+        // Di mobile panel guru ada di atas & tabel di bawah, jadi popover
+        // ditaruh di bawah/atas elemen, bukan di samping.
+        const isMobile = window.matchMedia("(max-width: 767px)").matches;
+
         const driverObj = driver({
             showProgress: true,
             nextBtnText: "Selanjutnya",
@@ -498,9 +510,10 @@ export default function MappingGuruMapel({
                     element: "#tour-panel-guru",
                     popover: {
                         title: "1. Daftar Guru",
-                        description:
-                            "Di panel ini terdapat daftar seluruh guru. Klik dan tahan pada nama guru.",
-                        side: "right",
+                        description: isMobile
+                            ? "Di panel ini terdapat daftar seluruh guru. Tahan nama guru sebentar, lalu geser ke mata pelajaran di bawah."
+                            : "Di panel ini terdapat daftar seluruh guru. Klik dan tahan pada nama guru.",
+                        side: isMobile ? "bottom" : "right",
                         align: "start",
                     },
                 },
@@ -510,7 +523,7 @@ export default function MappingGuruMapel({
                         title: "2. Jatuhkan & Lengkapi",
                         description:
                             "Jatuhkan guru ke mapel. PENTING: Pilih Kelas dan isi Beban Jam. Jika guru mengajar di kelas lain, tarik lagi guru tersebut ke baris ini.",
-                        side: "left",
+                        side: isMobile ? "top" : "left",
                         align: "start",
                     },
                 },
@@ -530,15 +543,20 @@ export default function MappingGuruMapel({
             maxWidth="full"
             onSubmit={submit}
         >
-            <div className="flex justify-between items-center mb-4">
+            <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between md:mb-4">
                 <p className="text-sm text-gray-500">
-                    <span className="font-semibold text-gray-700 ">
-                        Tarik dan Jatuh (Drag & Drop)
+                    <span className="font-semibold text-gray-700">
+                        <span className="hidden md:inline">
+                            Tarik dan Jatuh (Drag & Drop)
+                        </span>
+                        <span className="md:hidden">
+                            Tahan nama guru, lalu geser ke mapel
+                        </span>
                     </span>
                     .
                 </p>
-                <div className="flex gap-2 items-center">
-                    <div className="w-[200px]">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                    <div className="w-full sm:w-[200px]">
                         <AppSelect
                             value={selectedTahunAjaranOption}
                             onChange={handleTahunAjaranChange}
@@ -554,7 +572,7 @@ export default function MappingGuruMapel({
                     <button
                         type="button"
                         onClick={startTour}
-                        className="flex items-center gap-2 px-3 py-1.5 bg-primary-50 text-primary-600 hover:bg-primary-100 border border-primary-200 rounded-lg text-xs font-bold transition-all shadow-sm"
+                        className="flex w-full items-center justify-center gap-2 rounded-lg border border-primary-200 bg-primary-50 px-3 py-1.5 text-xs font-bold text-primary-600 shadow-sm transition-all hover:bg-primary-100 sm:w-auto"
                     >
                         <i className="fa fa-info-circle" />
                         <span>Panduan Penggunaan</span>
@@ -568,43 +586,45 @@ export default function MappingGuruMapel({
                 onDragEnd={handleDragEnd}
                 onDragCancel={handleDragCancel}
             >
-                <div className="flex gap-5 h-[72vh]">
-                    {/* Left Panel */}
+                {/* Mobile: tumpuk (guru di atas, mapel di bawah). Desktop: berdampingan */}
+                <div className="flex h-[72dvh] flex-col gap-3 md:h-[72vh] md:flex-row md:gap-5">
+                    {/* Left / Top Panel */}
                     <GuruPanel guruList={guruList} loading={loadingGuru} />
 
-                    {/* Right Panel */}
+                    {/* Right / Bottom Panel */}
                     <div
                         id="tour-tabel-mapel"
-                        className="flex-1 flex flex-col bg-white border border-gray-200 rounded-xl overflow-hidden shadow-sm"
+                        className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm"
                     >
+                        {/* Judul kolom versi mobile (thead disembunyikan di mobile) */}
+                        <div className="shrink-0 border-b bg-gray-50 px-3 py-2 text-[11px] font-semibold uppercase text-gray-500 md:hidden">
+                            Mata Pelajaran · Guru, Kelas & JP
+                        </div>
+
                         <div className="flex-1 overflow-y-auto">
-                            <table className="w-full border-collapse">
-                                <thead className="sticky top-0 z-10 bg-gray-50/95 backdrop-blur-sm">
+                            <table className="block w-full border-collapse md:table">
+                                <thead className="sticky top-0 z-10 hidden bg-gray-50/95 backdrop-blur-sm md:table-header-group">
                                     <tr>
-                                        <th className="w-56 px-5 py-3 text-left text-[11px] font-semibold uppercase text-gray-500 border-b">
+                                        <th className="w-56 border-b px-5 py-3 text-left text-[11px] font-semibold uppercase text-gray-500">
                                             Nama Mata Pelajaran
                                         </th>
-                                        <th className="px-5 py-3 text-left text-[11px] font-semibold uppercase text-gray-500 border-b">
+                                        <th className="border-b px-5 py-3 text-left text-[11px] font-semibold uppercase text-gray-500">
                                             Guru, Kelas, & Jam Pelajaran (JP)
                                         </th>
                                     </tr>
                                 </thead>
-                                <tbody className="divide-y divide-gray-100">
+                                <tbody className="block divide-y divide-gray-100 ...">
                                     {loadingMapel ? (
                                         <MapelSkeletonRows />
                                     ) : (
-                                        mapelList.map((mapel, index) => (
-                                            <DroppableMapelRow
-                                                key={mapel.id}
-                                                mapel={mapel}
-                                                index={index}
-                                                kelasList={kelasList}
-                                                removeGuru={removeGuru}
-                                                handleGuruDataChange={
-                                                    handleGuruDataChange
-                                                }
-                                            />
-                                        ))
+                                        <MapelTable
+                                            mapelList={mapelList}
+                                            kelasList={kelasList}
+                                            removeGuru={removeGuru}
+                                            handleGuruDataChange={
+                                                handleGuruDataChange
+                                            }
+                                        />
                                     )}
                                 </tbody>
                             </table>

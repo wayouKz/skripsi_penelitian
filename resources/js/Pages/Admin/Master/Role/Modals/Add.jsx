@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
-import { useForm, usePage } from "@inertiajs/react";
+import { router, useForm, usePage } from "@inertiajs/react";
 import axios from "axios";
 import { useAlert } from "@/Components/AlertContext";
 import Offcanvas from "@/Components/Offcanvas";
@@ -264,21 +264,21 @@ export default function Add({
                                                 Read-Only
                                             </span>
                                         ) : (
-                                            <></>
-                                            // <Switch
-                                            //     checked={isActive}
-                                            //     onChange={(value) => {
-                                            //         setData("activeMenu", {
-                                            //             ...data.activeMenu,
-                                            //             [item.id]: {
-                                            //                 can_view: value,
-                                            //                 can_create: value,
-                                            //                 can_update: value,
-                                            //                 can_delete: value,
-                                            //             },
-                                            //         });
-                                            //     }}
-                                            // />
+                                            // <></>
+                                            <Switch
+                                                checked={isActive}
+                                                onChange={(value) => {
+                                                    setData("activeMenu", {
+                                                        ...data.activeMenu,
+                                                        [item.id]: {
+                                                            can_view: value,
+                                                            can_create: value,
+                                                            can_update: value,
+                                                            can_delete: value,
+                                                        },
+                                                    });
+                                                }}
+                                            />
                                         )}
                                     </div>
                                 </div>

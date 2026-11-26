@@ -70,7 +70,7 @@ function HeroSection({ user, tglStr, peran }) {
                 </div>
 
                 <div className="bg-white/10 backdrop-blur-md px-5 py-3 rounded-2xl border border-white/20">
-                    <div className="text-sm text-primary-100 mb-1">
+                    <div className="text-sm text-white mb-1">
                         Tanggal Hari Ini
                     </div>
 
@@ -469,7 +469,7 @@ export default function GuruDashboard({
     }, [isWaliKelasProp, info?.nama_kelas]);
 
     return (
-        <div className="space-y-8 bg-primary-50 md:p-8 font-sans">
+        <div className="space-y-8 bg-white md:p-8 font-sans">
             <HeroSection
                 user={user}
                 tglStr={tglStr}

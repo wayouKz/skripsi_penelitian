@@ -195,38 +195,46 @@ export default function Login({ status, canResetPassword, config }) {
                             </div>
 
                             {/* Input Captcha Inline dengan Gambar */}
-                            <div>
-                                {/* Set tinggi container menjadi 44px */}
-                                <div className="lg:flex gap-3 h-[44px] sm:w-full">
-                                    <TextInput
-                                        id="captcha"
-                                        type="text"
-                                        icon="shield-alt"
-                                        value={data.captcha}
-                                        placeholder="Captcha"
-                                        className="w-full h-full border border-gray-200 rounded-xl px-4 text-sm focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-colors"
-                                        onChange={(e) =>
-                                            setData("captcha", e.target.value)
-                                        }
-                                    />
+                            <div className="w-full">
+                                <div className="flex flex-col sm:flex-row items-stretch gap-3">
+                                    {/* Input Captcha */}
+                                    <div className="w-full flex-1 min-w-0">
+                                        <TextInput
+                                            id="captcha"
+                                            type="text"
+                                            icon="shield-alt"
+                                            value={data.captcha}
+                                            placeholder="Captcha"
+                                            className="w-full h-[44px] border border-gray-200 rounded-xl px-4 text-sm focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-colors"
+                                            onChange={(e) =>
+                                                setData(
+                                                    "captcha",
+                                                    e.target.value,
+                                                )
+                                            }
+                                        />
+                                    </div>
 
-                                    {/* Gambar Captcha dengan ukuran fix 118x44 px */}
+                                    {/* Gambar Captcha */}
                                     <div
-                                        className="lg:w-[198px] h-[45px] lg:flex-shrink-0 sm:w-full bg-white rounded-xl overflow-hidden cursor-pointer relative border border-gray-200 group"
+                                        className="relative w-full max-w-[240px] sm:w-[198px] sm:max-w-[198px] h-[44px] flex-shrink-0 bg-white rounded-xl overflow-hidden cursor-pointer border border-gray-200 group"
                                         onClick={refreshCaptcha}
                                         title="Klik untuk menyegarkan kode"
                                     >
                                         <img
                                             src={`/captcha/flat?${captchaKey}`}
                                             alt="Captcha"
-                                            /* Memaksa gambar mengikuti ukuran 118x44 px */
-                                            className={`lg:w-[200px] sm:w-full h-[44px] object-fill transition-opacity duration-300 ${isCaptchaLoading ? "opacity-0" : "opacity-100 group-hover:opacity-80"}`}
+                                            className={`w-full h-full object-fill transition-opacity duration-300 ${
+                                                isCaptchaLoading
+                                                    ? "opacity-0"
+                                                    : "opacity-100 group-hover:opacity-80"
+                                            }`}
                                             onLoad={() =>
                                                 setIsCaptchaLoading(false)
                                             }
                                         />
 
-                                        {/* Indikator Loading */}
+                                        {/* Loading */}
                                         {isCaptchaLoading && (
                                             <div className="absolute inset-0 flex items-center justify-center bg-gray-50">
                                                 <i className="fa fa-spinner fa-spin text-gray-400"></i>
@@ -234,6 +242,8 @@ export default function Login({ status, canResetPassword, config }) {
                                         )}
                                     </div>
                                 </div>
+
+                                {/* Error */}
                                 <InputError
                                     message={errors.captcha}
                                     className="mt-1.5 ml-1"
@@ -257,7 +267,7 @@ export default function Login({ status, canResetPassword, config }) {
                 </div>
 
                 {/* BAGIAN BAWAH: Footer Copyright */}
-                <div className="relative z-10 py-6 text-center text-primary-100/80 text-xs font-medium tracking-wide">
+                <div className="relative z-10 py-6 text-center text-white text-xs font-medium tracking-wide">
                     &copy; {currentYear} Aplikasi by INFORMATIKA UNG
                 </div>
             </div>

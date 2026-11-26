@@ -9,7 +9,7 @@ export default function KelasDiAmpu({
 }) {
     const [kelas, setKelas] = useState([]);
     const [filteredKelas, setFilteredKelas] = useState([]);
-    const [isLoading, setIsLoading] = useState(true);
+    const [isLoading, setIsLoading] = useState(false);
     const [searchQuery, setSearchQuery] = useState("");
     const user = usePage().props.auth.user;
 
@@ -30,7 +30,6 @@ export default function KelasDiAmpu({
             setFilteredKelas(filtered);
         }
     }, [searchQuery, kelas]);
-
     const fetchDataKelas = async () => {
         setIsLoading(true);
         try {
@@ -46,6 +45,7 @@ export default function KelasDiAmpu({
                 setKelas([]);
                 setFilteredKelas([]);
             }
+            setIsLoading(false);
         } catch (error) {
             console.error("Gagal mengambil data kelas:", error);
             setKelas([]);
@@ -88,7 +88,6 @@ export default function KelasDiAmpu({
                         </div>
                     </div>
                 </div>
-
                 {/* Loading State */}
                 {isLoading ? (
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">

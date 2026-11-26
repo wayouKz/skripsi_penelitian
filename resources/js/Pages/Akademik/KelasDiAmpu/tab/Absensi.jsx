@@ -271,6 +271,53 @@ export default function Absensi({ dataKelas }) {
         getMapel();
     }, []);
 
+    const renderStatusButtons = (item, prefix, mobile = false) => (
+        <div
+            className={`flex items-center gap-1 ${
+                mobile ? "w-full" : "justify-center"
+            }`}
+        >
+            {STATUS_OPTIONS.map((opt) => {
+                const isActive = item.status_kehadiran === opt.value;
+
+                return (
+                    <label
+                        key={opt.value}
+                        className={`cursor-pointer border rounded-[4px] font-bold text-[10px] transition-all select-none flex items-center justify-center gap-1 ${
+                            mobile
+                                ? "flex-1 py-2 px-1"
+                                : "py-1 px-2 min-w-[32px]"
+                        } ${
+                            isActive
+                                ? opt.active
+                                : "bg-white text-primary-400 border-primary-200 hover:border-primary-300 hover:bg-primary-50 hover:text-white hover:border-primary-900"
+                        }`}
+                    >
+                        <input
+                            type="radio"
+                            name={`status-${prefix}-${item.id || item.nisn}`}
+                            className="hidden"
+                            value={opt.value}
+                            checked={isActive}
+                            onChange={() =>
+                                handleStatusChange(
+                                    item.siswa_id || item.nisn,
+                                    opt.value,
+                                )
+                            }
+                        />
+                        {isActive && (
+                            <span
+                                className={`w-1 h-1 rounded-full flex-shrink-0 ${opt.dot}`}
+                            ></span>
+                        )}
+                        {opt.short}
+                    </label>
+                );
+            })}
+        </div>
+    );
+
     /* ─────────────────────────────────────────────
         STATUS BUTTON CONFIG  (pure UI helper)
     ───────────────────────────────────────────── */
@@ -499,21 +546,22 @@ export default function Absensi({ dataKelas }) {
 
                         {/* Table */}
                         <div className="rounded-lg border border-primary-200 overflow-hidden shadow-sm">
-                            <div className="overflow-x-auto overflow-y-auto max-h-[60vh] custom-scrollbar">
+                            {/* ===== DESKTOP: tabel ===== */}
+                            <div className="hidden md:block overflow-x-auto overflow-y-auto max-h-[60vh] custom-scrollbar">
                                 <table className="min-w-full text-xs text-left">
                                     {/* Sticky header */}
                                     <thead className="bg-primary-50 border-b border-primary-200 sticky top-0 z-10">
                                         <tr>
-                                            <th className="px-3 py-2.5 text-[9px] font-semibold uppercase tracking-widest  text-black w-10 text-center">
+                                            <th className="px-3 py-2.5 text-[9px] font-semibold uppercase tracking-widest text-black w-10 text-center">
                                                 No
                                             </th>
-                                            <th className="px-3 py-2.5 text-[9px] font-semibold uppercase tracking-widest  text-black w-28">
+                                            <th className="px-3 py-2.5 text-[9px] font-semibold uppercase tracking-widest text-black w-28">
                                                 NISN
                                             </th>
-                                            <th className="px-3 py-2.5 text-[9px] font-semibold uppercase tracking-widest  text-black">
+                                            <th className="px-3 py-2.5 text-[9px] font-semibold uppercase tracking-widest text-black">
                                                 Nama Lengkap
                                             </th>
-                                            <th className="px-3 py-2.5 text-[9px] font-semibold uppercase tracking-widest  text-black text-center min-w-[240px]">
+                                            <th className="px-3 py-2.5 text-[9px] font-semibold uppercase tracking-widest text-black text-center min-w-[240px]">
                                                 Status Kehadiran
                                             </th>
                                         </tr>
@@ -525,77 +573,51 @@ export default function Absensi({ dataKelas }) {
                                                 key={item.id || item.nisn}
                                                 className="hover:bg-primary-50/70 transition-colors"
                                             >
-                                                {/* No */}
                                                 <td className="px-3 py-1.5 text-center text-[11px] text-black font-medium tabular-nums">
                                                     {index + 1}
                                                 </td>
-
-                                                {/* NISN */}
-                                                <td className="px-3 py-1.5 font-mono text-[11px] ] text-black tracking-wider">
+                                                <td className="px-3 py-1.5 font-mono text-[11px] text-black tracking-wider">
                                                     {item.nisn}
                                                 </td>
-
-                                                {/* Nama */}
-                                                <td className="px-3 py-1.5 font-medium text-[11px] ] text-black">
+                                                <td className="px-3 py-1.5 font-medium text-[11px] text-black">
                                                     {item.nama_siswa}
                                                 </td>
-
-                                                {/* Status Toggle Dinamis */}
                                                 <td className="px-3 py-1.5">
-                                                    <div className="flex items-center justify-center gap-1">
-                                                        {STATUS_OPTIONS.map(
-                                                            (opt) => {
-                                                                const isActive =
-                                                                    item.status_kehadiran ===
-                                                                    opt.value;
-
-                                                                return (
-                                                                    <label
-                                                                        key={
-                                                                            opt.value
-                                                                        }
-                                                                        className={`cursor-pointer border rounded-[4px] py-1 px-2 font-bold text-[10px] transition-all select-none flex items-center justify-center gap-1 min-w-[32px] ${
-                                                                            isActive
-                                                                                ? opt.active
-                                                                                : "bg-white text-primary-400 border-primary-200 hover:border-primary-300 hover:bg-primary-50"
-                                                                        }`}
-                                                                    >
-                                                                        <input
-                                                                            type="radio"
-                                                                            name={`status-${item.id || item.nisn}`}
-                                                                            className="hidden"
-                                                                            value={
-                                                                                opt.value
-                                                                            }
-                                                                            checked={
-                                                                                isActive
-                                                                            }
-                                                                            onChange={() =>
-                                                                                handleStatusChange(
-                                                                                    item.siswa_id ||
-                                                                                        item.nisn,
-                                                                                    opt.value,
-                                                                                )
-                                                                            }
-                                                                        />
-                                                                        {isActive && (
-                                                                            <span
-                                                                                className={`w-1 h-1 rounded-full flex-shrink-0 ${opt.dot}`}
-                                                                            ></span>
-                                                                        )}
-                                                                        {
-                                                                            opt.short
-                                                                        }
-                                                                    </label>
-                                                                );
-                                                            },
-                                                        )}
-                                                    </div>
+                                                    {renderStatusButtons(
+                                                        item,
+                                                        "d",
+                                                    )}
                                                 </td>
                                             </tr>
                                         ))}
                                     </tbody>
                                 </table>
+                            </div>
+
+                            {/* ===== MOBILE: daftar kartu, tanpa scroll horizontal ===== */}
+                            <div className="md:hidden max-h-[65vh] overflow-y-auto divide-y divide-primary-100 bg-white">
+                                {siswa.map((item, index) => (
+                                    <div
+                                        key={item.id || item.nisn}
+                                        className="p-3 space-y-2"
+                                    >
+                                        <div className="flex items-start gap-2.5">
+                                            <span className="mt-0.5 w-5 shrink-0 text-center text-[11px] font-medium text-gray-400 tabular-nums">
+                                                {index + 1}
+                                            </span>
+                                            <div className="min-w-0 flex-1">
+                                                <p className="text-[12px] font-semibold text-black break-words">
+                                                    {item.nama_siswa}
+                                                </p>
+                                                <p className="font-mono text-[10px] tracking-wider text-gray-500">
+                                                    {item.nisn}
+                                                </p>
+                                            </div>
+                                        </div>
+
+                                        {renderStatusButtons(item, "m", true)}
+                                    </div>
+                                ))}
                             </div>
                         </div>
                     </form>

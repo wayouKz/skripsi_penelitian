@@ -472,7 +472,7 @@ export default function Configurasi({
                                         onClick={() => handlePilihMapel("")}
                                         className="px-3 py-2 bg-gray-100 hover:bg-gray-200 text-gray-600 rounded-xl text-xs font-semibold transition-all flex-shrink-0"
                                     >
-                                        Reset
+                                        <i className="fa-solid fa-arrow-rotate-left"></i>
                                     </button>
                                 )}
                             </div>
@@ -504,9 +504,9 @@ export default function Configurasi({
                                         <div className="flex items-center gap-2 bg-primary-50/80 px-3 py-2 border-b border-primary-100">
                                             <Library
                                                 size={14}
-                                                className="text-primary-600"
+                                                className="text-white"
                                             />
-                                            <span className="text-[11px] font-black text-primary-800 uppercase tracking-wider">
+                                            <span className="text-[11px] font-black text-white uppercase tracking-wider">
                                                 {mapelObj.mapel}
                                             </span>
                                         </div>

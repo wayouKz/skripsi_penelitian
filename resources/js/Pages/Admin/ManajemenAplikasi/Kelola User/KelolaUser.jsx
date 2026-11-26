@@ -14,7 +14,7 @@ export default function KelolaUser() {
     const [selectedData, setSelectedData] = useState(null);
     const [onSubmit, setOnSubmit] = useState("");
     const [loading, setLoading] = useState(false);
-
+    const [isEdit, setIsEdit] = useState(false);
     const getData = async () => {
         setLoading(true);
         await axios.get(route("manajemen.kelola-user.getUser")).then((res) => {
@@ -53,17 +53,19 @@ export default function KelolaUser() {
 
     const handleEdit = (row) => {
         setOpen(true);
+        setIsEdit(true);
         setSelectedData(row);
         setOnSubmit(route("manajemen.kelola-user.update"));
     };
 
     const handleReset = (row) => {
         showQuestion(
-            `Anda yakin ingin mereset password ${row.name}? Password akan diatur ulang ke default`,
+            `Anda yakin ingin mereset password ${row.name}? Password akan diatur ulang ke default jika nip tersedia akan default ke nip jika tidak tersedia (user123)`,
             () => {
                 axios
                     .post(route("manajemen.kelola-user.reset-password"), {
                         nip: row.nip,
+                        id: row.id,
                     })
                     .then((res) => {
                         if (res.data.success == true) {
@@ -168,7 +170,9 @@ export default function KelolaUser() {
             <div className="bg-white border border-gray-100 shadow-sm rounded-2xl p-4">
                 <div className="flex justify-end mb-3">
                     <PrimaryButton
-                        onClick={() => setOpen(true)}
+                        onClick={() => {
+                            (setOpen(true), setIsEdit(false));
+                        }}
                         className="text-xs px-3 py-1 rounded-xl"
                     >
                         + Tambah User
@@ -187,6 +191,7 @@ export default function KelolaUser() {
                 selectedData={selectedData}
                 onSubmit={onSubmit}
                 getData={getData}
+                isEdit={isEdit}
             />
         </AuthenticatedLayout>
     );

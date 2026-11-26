@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin\ManajemenAplikasi;
 use Inertia\Inertia;
 use Illuminate\Http\Request;
 use App\Http\Controllers\Controller;
+use App\Models\Role;
 use App\Models\User;
 use App\Models\WAHYU\MGuru;
 use Illuminate\Support\Facades\Hash;
@@ -29,11 +30,20 @@ class KelolaUserController extends Controller
 
     public function resetPassword(Request $request){
         $nip = $request->nip;
+        $userId = $request->id;
+        $data = User::where('name', '!=', 'superadmin');
+        if($nip == null){
+            $data->where('id', $userId);
+        }else if($nip){
+            $data->where('nip', $nip);
+        }
 
-        $data = User::where('nip', $nip)->where('name', '!=', 'superadmin')->first();
+        $data = $data->first();
+
+        $value = $nip !== null ? $nip : "user123";
         if($data){
             $data->update([
-                'password' => Hash::make($nip)
+                'password' => Hash::make($value)
             ]);
             $json = ["msg" => "Berhasil Mereset Password " . $data->name , "success" => true];
         }else{
@@ -70,12 +80,28 @@ class KelolaUserController extends Controller
             'username' => 'required|unique:users,username,',
         ]);
 
+        $cekRole = Role::where('id',$request->role_id)->first();
+
+        $simpanGuru = false;
+        if($cekRole->nama_roles == "Guru"){
+            $dataGuru = [
+                'nama_guru' => $request->name,
+            ];
+            $simpanGuru = MGuru::create($dataGuru);
+        }
+        $guruId = null;
+        if($simpanGuru == true){
+            $guruId = $simpanGuru->id ?? null;
+        }
+
         $user = User::create([
             'name' => $request->name,
             'username' => $request->username,
             'password' => Hash::make($request->username),
+            'guru_id' => $guruId,
             'role_id' => $request->role_id,
         ]);
+
         if($user){
             return redirect()->back()->with('success', 'Data User Berhasil Diubah');
         }else{
@@ -87,8 +113,9 @@ class KelolaUserController extends Controller
     public function destroy($id){
         $user = User::find($id);
 
-        if($user){
-            $guru = MGuru::where('nip', $user->nip)->first();
+        if($user && $user->role_id == 2){
+            $cekNip = $user->nip != null ? $user->nip : $user->id;
+            $guru = MGuru::where('nip', $cekNip)->first();
             if($guru){
                 $guru->delete();
                 $user->delete();

@@ -7,20 +7,22 @@ import TextInput from "@/Components/TextInput";
 import { useForm, usePage } from "@inertiajs/react";
 import axios from "axios";
 import { useEffect, useState } from "react";
-import Select from "react-select";
 
-export default function Add({ open, setOpen, selectedData = null, getData }) {
+export default function Add({
+    open,
+    setOpen,
+    selectedData = null,
+    getData,
+    isEdit,
+}) {
     const { data, setData, errors, processing, post, reset } = useForm({
         name: "",
         username: "",
         role_id: "",
     });
-
     const [role, setRole] = useState([]);
     const flash = usePage().props.flash;
     const { showAlert } = useAlert();
-
-    const isEdit = !!selectedData;
 
     useEffect(() => {
         if (open) {

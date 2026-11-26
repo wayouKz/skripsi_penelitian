@@ -1,7 +1,6 @@
 import AppSelect from "@/Components/AppSelect";
 import ModalPdf from "@/Components/ModalPdf";
 import React, { useState, useMemo } from "react";
-import Select from "react-select";
 
 // ==========================================
 // 1. EXTRAKSI STYLE & KONSTANTA
@@ -37,10 +36,10 @@ const COLOR_PALETTE = [
         text: "text-primary-900",
     },
     {
-        bg: "bg-primary-100",
-        border: "border-primary-400",
-        hover: "hover:bg-primary-200",
-        text: "text-primary-900",
+        bg: "bg-blue-100",
+        border: "border-blue-400",
+        hover: "hover:bg-blue-200",
+        text: "text-blue-900",
     },
     {
         bg: "bg-amber-100",
@@ -85,10 +84,10 @@ const COLOR_PALETTE = [
         text: "text-indigo-900",
     },
     {
-        bg: "bg-primary-100",
-        border: "border-primary-400",
-        hover: "hover:bg-primary-200",
-        text: "text-primary-900",
+        bg: "bg-teal-100",
+        border: "border-teal-400",
+        hover: "hover:bg-teal-200",
+        text: "text-teal-900",
     },
     {
         bg: "bg-rose-100",
@@ -98,62 +97,6 @@ const COLOR_PALETTE = [
     },
 ];
 
-const customSelectStyles = {
-    control: function (base, state) {
-        return {
-            ...base,
-            backgroundColor: state.isDisabled ? "#F3F4F6" : "#FFFFFF",
-            borderColor: state.isFocused ? "#10B981" : "#E5E7EB",
-            borderRadius: "0.5rem",
-            padding: "0.05rem 0.1rem",
-            minHeight: "32px",
-            boxShadow: state.isFocused
-                ? "0 0 0 3px rgba(16, 185, 129, 0.15)"
-                : "none",
-            cursor: state.isDisabled ? "not-allowed" : "pointer",
-            "&:hover": {
-                borderColor: state.isDisabled ? "#E5E7EB" : "#10B981",
-            },
-        };
-    },
-    valueContainer: function (base) {
-        return { ...base, padding: "0px 6px" };
-    },
-    placeholder: function (base) {
-        return {
-            ...base,
-            color: "#9CA3AF",
-            fontSize: "11px",
-            fontWeight: "normal",
-        };
-    },
-    singleValue: function (base) {
-        return {
-            ...base,
-            color: "#1F2937",
-            fontSize: "11px",
-            fontWeight: "600",
-        };
-    },
-    option: function (base, state) {
-        return {
-            ...base,
-            backgroundColor: state.isSelected
-                ? "#10B981"
-                : state.isFocused
-                  ? "#ECFDF5"
-                  : "white",
-            color: state.isSelected ? "white" : "#1F2937",
-            fontSize: "11px",
-            fontWeight: "500",
-            cursor: "pointer",
-        };
-    },
-    menuPortal: function (base) {
-        return { ...base, zIndex: 9999 };
-    },
-};
-
 const cutTime = function (t) {
     return t ? t.substring(0, 5) : "";
 };
@@ -162,8 +105,154 @@ const sortNatural = function (a, b) {
     return a.localeCompare(b, undefined, { numeric: true });
 };
 
+const jamLabel = function (start, end) {
+    return end > start ? "Jam " + start + "-" + end : "Jam " + start;
+};
+
 // ==========================================
-// 2. KOMPONEN UTAMA
+// 2. KOMPONEN & HELPER MOBILE
+// ==========================================
+
+// Kartu satu hari (mobile)
+function MobileDay({ hari, count, children }) {
+    return (
+        <div className="rounded-xl border border-gray-200 bg-white overflow-hidden">
+            <div className="flex items-center justify-between bg-gray-50 px-3 py-2 border-b border-gray-200">
+                <span className="text-xs font-bold text-primary-700">
+                    {hari}
+                </span>
+                <span className="text-[10px] font-semibold text-gray-400">
+                    {count} jadwal
+                </span>
+            </div>
+            <div className="p-2 space-y-1.5">
+                {count === 0 ? (
+                    <p className="py-2 text-center text-[11px] text-gray-300">
+                        Tidak ada jadwal
+                    </p>
+                ) : (
+                    children
+                )}
+            </div>
+        </div>
+    );
+}
+
+// Satu baris jam + kartu jadwal (mobile)
+function MobileSlot({ jam, waktu, className = "", style, children }) {
+    return (
+        <div className="flex items-stretch gap-2">
+            <div className="w-16 shrink-0 pt-1.5 text-center">
+                <div className="text-[11px] font-bold text-gray-700">{jam}</div>
+                <div className="text-[9px] text-gray-400 leading-tight">
+                    {waktu}
+                </div>
+            </div>
+            <div
+                style={style}
+                className={
+                    "flex-1 min-w-0 rounded-xl border p-2 flex flex-col gap-0.5 " +
+                    className
+                }
+            >
+                {children}
+            </div>
+        </div>
+    );
+}
+
+// Mode guru: slot berurutan dengan kelas + mapel sama digabung jadi 1 blok
+function buildGuruBlocks(hariMap, globalTimeSlots) {
+    const blocks = [];
+
+    const keyOf = function (items) {
+        return items && items.length === 1
+            ? items[0].nama_kelas + "|" + items[0].nama_mapel
+            : null;
+    };
+    const getItems = function (jamKe) {
+        const t = globalTimeSlots[jamKe - 1];
+        return t ? hariMap[t] || null : null;
+    };
+
+    let jamKe = 1;
+    while (jamKe <= DAFTAR_JAM.length) {
+        const items = getItems(jamKe);
+        if (!items || items.length === 0) {
+            jamKe++;
+            continue;
+        }
+
+        let span = 1;
+        const key = keyOf(items);
+        if (key) {
+            while (
+                jamKe + span <= DAFTAR_JAM.length &&
+                keyOf(getItems(jamKe + span)) === key
+            ) {
+                span++;
+            }
+        }
+
+        const last = getItems(jamKe + span - 1);
+        blocks.push({
+            start: jamKe,
+            end: jamKe + span - 1,
+            items: items,
+            jamSelesai: last
+                ? last[last.length - 1].jam_selesai
+                : items[0].jam_selesai,
+        });
+        jamKe += span;
+    }
+
+    return blocks;
+}
+
+// Mode mapel: slot berurutan dengan kelas + guru sama digabung jadi 1 run
+function buildMapelRuns(hariMap, globalTimeSlots) {
+    const runs = [];
+    let active = {};
+
+    for (let jamKe = 1; jamKe <= DAFTAR_JAM.length; jamKe++) {
+        const t = globalTimeSlots[jamKe - 1];
+        const items = t ? hariMap[t] || [] : [];
+        const next = {};
+
+        items.forEach(function (item) {
+            const key = item.nama_kelas + "|" + item.nama_guru;
+            if (next[key]) return;
+
+            const prev = active[key];
+            if (prev) {
+                prev.end = jamKe;
+                prev.jam_selesai = item.jam_selesai;
+                next[key] = prev;
+            } else {
+                const run = {
+                    item: item,
+                    start: jamKe,
+                    end: jamKe,
+                    jam_selesai: item.jam_selesai,
+                };
+                runs.push(run);
+                next[key] = run;
+            }
+        });
+
+        active = next;
+    }
+
+    return runs.sort(function (a, b) {
+        return (
+            a.start - b.start ||
+            sortNatural(a.item.nama_kelas, b.item.nama_kelas)
+        );
+    });
+}
+
+// ==========================================
+// 3. KOMPONEN UTAMA
 // ==========================================
 export default function DaftarJadwal({
     historyJadwal,
@@ -279,7 +368,6 @@ export default function DaftarJadwal({
         ];
     }, [listMapelGuru, selectedMapel]);
 
-    console.log(dataGuruOptions);
     const filteredKelasList = useMemo(() => {
         const baseList = [
             { value: "", label: "Semua Kelas" },
@@ -473,7 +561,7 @@ export default function DaftarJadwal({
 
     if (!historyJadwal || historyJadwal.length === 0) return null;
 
-    // --- Header tabel (dipakai semua mode) ---
+    // --- Header tabel (dipakai semua mode, desktop) ---
     const renderTableHead = function () {
         return (
             <thead>
@@ -520,44 +608,7 @@ export default function DaftarJadwal({
         // Bentuk blok (run) per hari: slot berurutan dengan kelas + guru sama jadi 1 blok,
         // lalu blok yang bertabrakan waktu ditaruh di baris (lane) terpisah.
         const buildLanes = function (hariMap) {
-            const runs = [];
-            let active = {};
-
-            for (let jamKe = 1; jamKe <= totalSlot; jamKe++) {
-                const slotTime = globalTimeSlots[jamKe - 1];
-                const items = slotTime ? hariMap[slotTime] || [] : [];
-                const nextActive = {};
-
-                items.forEach(function (item) {
-                    const key = item.nama_kelas + "|" + item.nama_guru;
-                    if (nextActive[key]) return;
-
-                    const prev = active[key];
-                    if (prev) {
-                        prev.end = jamKe;
-                        prev.jam_selesai = item.jam_selesai;
-                        nextActive[key] = prev;
-                    } else {
-                        const run = {
-                            item: item,
-                            start: jamKe,
-                            end: jamKe,
-                            jam_selesai: item.jam_selesai,
-                        };
-                        runs.push(run);
-                        nextActive[key] = run;
-                    }
-                });
-
-                active = nextActive;
-            }
-
-            runs.sort(function (a, b) {
-                return (
-                    a.start - b.start ||
-                    sortNatural(a.item.nama_kelas, b.item.nama_kelas)
-                );
-            });
+            const runs = buildMapelRuns(hariMap, globalTimeSlots);
 
             const lanes = [];
             runs.forEach(function (run) {
@@ -587,7 +638,8 @@ export default function DaftarJadwal({
                     </span>
                 </div>
 
-                <div className="p-2 w-full overflow-x-auto bg-gray-50/30">
+                {/* DESKTOP: matriks */}
+                <div className="hidden md:block p-2 w-full overflow-x-auto bg-gray-50/30">
                     <div className="min-w-[950px] bg-white rounded-xl border border-gray-200 shadow-xs">
                         <table className="w-full border-collapse text-xs text-center">
                             {renderTableHead()}
@@ -702,6 +754,58 @@ export default function DaftarJadwal({
                         </table>
                     </div>
                 </div>
+
+                {/* MOBILE: daftar per hari */}
+                <div className="md:hidden p-2 space-y-2 bg-gray-50/30">
+                    {DAFTAR_HARI.map(function (hari) {
+                        const runs = buildMapelRuns(
+                            mapelScheduleMap[hari] || {},
+                            globalTimeSlots,
+                        );
+
+                        return (
+                            <MobileDay
+                                key={hari}
+                                hari={hari}
+                                count={runs.length}
+                            >
+                                {runs.map(function (run, i) {
+                                    const style =
+                                        guruColorMap[run.item.nama_guru] ||
+                                        FALLBACK_STYLE;
+                                    const span = run.end - run.start + 1;
+
+                                    return (
+                                        <MobileSlot
+                                            key={i}
+                                            jam={jamLabel(run.start, run.end)}
+                                            waktu={
+                                                cutTime(run.item.jam_mulai) +
+                                                "-" +
+                                                cutTime(run.jam_selesai)
+                                            }
+                                            className={
+                                                style.bg + " " + style.border
+                                            }
+                                        >
+                                            <span className="text-xs font-black text-gray-900">
+                                                {run.item.nama_kelas}
+                                                {span > 1 && (
+                                                    <span className="ml-1 text-[9px] font-bold text-gray-700 bg-white/70 px-1.5 py-0.5 rounded">
+                                                        {span} jam
+                                                    </span>
+                                                )}
+                                            </span>
+                                            <span className="text-[10px] font-semibold text-gray-700">
+                                                {run.item.nama_guru}
+                                            </span>
+                                        </MobileSlot>
+                                    );
+                                })}
+                            </MobileDay>
+                        );
+                    })}
+                </div>
             </div>
         );
     };
@@ -732,7 +836,8 @@ export default function DaftarJadwal({
                     </span>
                 </div>
 
-                <div className="p-2 w-full overflow-x-auto bg-gray-50/30">
+                {/* DESKTOP: matriks */}
+                <div className="hidden md:block p-2 w-full overflow-x-auto bg-gray-50/30">
                     <div className="min-w-[950px] bg-white rounded-xl border border-gray-200 shadow-xs">
                         <table className="w-full border-collapse text-xs text-center">
                             {renderTableHead()}
@@ -867,6 +972,78 @@ export default function DaftarJadwal({
                         </table>
                     </div>
                 </div>
+
+                {/* MOBILE: daftar per hari */}
+                <div className="md:hidden p-2 space-y-2 bg-gray-50/30">
+                    {DAFTAR_HARI.map(function (hari) {
+                        const blocks = buildGuruBlocks(
+                            guruScheduleMap[hari] || {},
+                            globalTimeSlots,
+                        );
+
+                        return (
+                            <MobileDay
+                                key={hari}
+                                hari={hari}
+                                count={blocks.length}
+                            >
+                                {blocks.map(function (b, i) {
+                                    const span = b.end - b.start + 1;
+
+                                    return (
+                                        <div key={i} className="space-y-1">
+                                            {b.items.map(function (item, idx) {
+                                                const c =
+                                                    kelasColorMap[
+                                                        item.nama_kelas
+                                                    ] || FALLBACK_KELAS_COLOR;
+                                                const endTime =
+                                                    span > 1
+                                                        ? b.jamSelesai
+                                                        : item.jam_selesai;
+
+                                                return (
+                                                    <MobileSlot
+                                                        key={idx}
+                                                        jam={jamLabel(
+                                                            b.start,
+                                                            b.end,
+                                                        )}
+                                                        waktu={
+                                                            cutTime(
+                                                                item.jam_mulai,
+                                                            ) +
+                                                            "-" +
+                                                            cutTime(endTime)
+                                                        }
+                                                        style={{
+                                                            backgroundColor:
+                                                                c.backgroundColor,
+                                                            borderColor:
+                                                                c.borderColor,
+                                                        }}
+                                                    >
+                                                        <span className="text-xs font-black text-gray-900">
+                                                            {item.nama_kelas}
+                                                            {span > 1 && (
+                                                                <span className="ml-1 text-[9px] font-bold text-gray-700 bg-white/70 px-1.5 py-0.5 rounded">
+                                                                    {span} jam
+                                                                </span>
+                                                            )}
+                                                        </span>
+                                                        <span className="text-[10px] font-semibold text-gray-700">
+                                                            {item.nama_mapel}
+                                                        </span>
+                                                    </MobileSlot>
+                                                );
+                                            })}
+                                        </div>
+                                    );
+                                })}
+                            </MobileDay>
+                        );
+                    })}
+                </div>
             </div>
         );
     };
@@ -904,7 +1081,8 @@ export default function DaftarJadwal({
                         </h3>
                     </div>
 
-                    <div className="p-2 w-full overflow-x-auto bg-gray-50/30">
+                    {/* DESKTOP: matriks */}
+                    <div className="hidden md:block p-2 w-full overflow-x-auto bg-gray-50/30">
                         <div className="min-w-[950px] bg-white rounded-xl border border-gray-200 shadow-xs">
                             <table className="w-full border-collapse text-xs text-center">
                                 {renderTableHead()}
@@ -991,6 +1169,61 @@ export default function DaftarJadwal({
                                 </tbody>
                             </table>
                         </div>
+                    </div>
+
+                    {/* MOBILE: daftar per hari */}
+                    <div className="md:hidden p-2 space-y-2 bg-gray-50/30">
+                        {DAFTAR_HARI.map(function (hari) {
+                            const hariMap = scheduleMap[hari] || {};
+                            const slots = DAFTAR_JAM.map(function (jamKe) {
+                                const t = globalTimeSlots[jamKe - 1];
+                                return {
+                                    jamKe: jamKe,
+                                    item: t ? hariMap[t] : null,
+                                };
+                            }).filter(function (s) {
+                                return s.item;
+                            });
+
+                            return (
+                                <MobileDay
+                                    key={hari}
+                                    hari={hari}
+                                    count={slots.length}
+                                >
+                                    {slots.map(function (s) {
+                                        const item = s.item;
+                                        const style =
+                                            mapelColorMap[item.nama_mapel] ||
+                                            FALLBACK_STYLE;
+
+                                        return (
+                                            <MobileSlot
+                                                key={s.jamKe}
+                                                jam={"Jam " + s.jamKe}
+                                                waktu={
+                                                    cutTime(item.jam_mulai) +
+                                                    "-" +
+                                                    cutTime(item.jam_selesai)
+                                                }
+                                                className={
+                                                    style.bg +
+                                                    " " +
+                                                    style.border
+                                                }
+                                            >
+                                                <span className="text-xs font-bold text-gray-900">
+                                                    {item.nama_mapel}
+                                                </span>
+                                                <span className="text-[10px] font-semibold text-gray-600">
+                                                    {item.nama_guru}
+                                                </span>
+                                            </MobileSlot>
+                                        );
+                                    })}
+                                </MobileDay>
+                            );
+                        })}
                     </div>
                 </div>
             );
@@ -1113,8 +1346,8 @@ export default function DaftarJadwal({
             {/* 1. BAGIAN FILTER & CETAK */}
             <div className="w-full pb-3">
                 <div className="flex justify-between items-center gap-2 flex-wrap">
-                    <div className="flex gap-2 flex-wrap flex-1 min-w-[280px]">
-                        <div className="min-w-[180px] flex-1">
+                    <div className="flex gap-2 flex-wrap flex-1 min-w-0 sm:min-w-[280px]">
+                        <div className="w-full sm:min-w-[180px] sm:flex-1">
                             <AppSelect
                                 options={filteredKelasList}
                                 value={
@@ -1137,7 +1370,7 @@ export default function DaftarJadwal({
                             />
                         </div>
 
-                        <div className="min-w-[180px] flex-1">
+                        <div className="w-full sm:min-w-[180px] sm:flex-1">
                             <AppSelect
                                 options={dataMapel || []}
                                 value={
@@ -1157,7 +1390,7 @@ export default function DaftarJadwal({
                             />
                         </div>
 
-                        <div className="min-w-[180px] flex-1">
+                        <div className="w-full sm:min-w-[180px] sm:flex-1">
                             <AppSelect
                                 options={dataGuruOptions}
                                 value={
@@ -1180,7 +1413,7 @@ export default function DaftarJadwal({
                     {!isLanding && (
                         <button
                             type="button"
-                            className="px-3 py-2 bg-red-600 text-white text-xs font-bold rounded hover:bg-red-700 transition-colors cursor-pointer shrink-0"
+                            className="w-full sm:w-auto px-3 py-2 bg-red-600 text-white text-xs font-bold rounded hover:bg-red-700 transition-colors cursor-pointer shrink-0"
                             onClick={function () {
                                 setOpenPdfModal(true);
                             }}
@@ -1195,9 +1428,9 @@ export default function DaftarJadwal({
                 {renderLegend()}
             </div>
 
-            {/* 2. BAGIAN TABEL MATRIKS JADWAL */}
-            <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-4 sm:p-6 w-full max-w-full overflow-hidden">
-                <div className="space-y-4 max-h-[70vh] overflow-y-auto w-full">
+            {/* 2. BAGIAN JADWAL (matriks di desktop, daftar per hari di mobile) */}
+            <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-2 sm:p-6 w-full max-w-full overflow-hidden">
+                <div className="space-y-4 md:max-h-[70vh] md:overflow-y-auto w-full">
                     {renderMainContent()}
                 </div>
             </div>

@@ -180,7 +180,7 @@ export default function Welcome({ auth, data }) {
                                         key={href}
                                         href={href}
                                         onClick={() => setMenuOpen(false)}
-                                        className="px-3 py-3 rounded-lg text-sm font-medium text-white hover:bg-primary-50 hover:text-primary-900 transition-colors"
+                                        className="px-3 py-3 rounded-lg text-sm font-medium text-primary-500 hover:bg-primary-50 hover:text-primary-900 transition-colors"
                                     >
                                         {label}
                                     </a>

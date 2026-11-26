@@ -48,7 +48,7 @@ class LoginRequest extends FormRequest
             'password' => $this->password,
             'status'   => 'active',
         ];
-
+        // dd(Auth::attempt($credentials),$credentials);
 
         if (!Auth::attempt($credentials, $this->boolean('remember'))) {
             RateLimiter::hit($this->throttleKey());

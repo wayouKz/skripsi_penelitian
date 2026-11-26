@@ -3,6 +3,7 @@ import Reveal from "./Reveal";
 import Counter from "./Counter";
 import { useMemo, useState } from "react";
 import DaftarJadwal from "@/Pages/Admin/Master/GenerateJadwal/partials/component/DaftarJadwal";
+import AppSelect from "@/Components/AppSelect";
 
 const Kosong = () => (
     <span className="text-xs italic text-gray-400">--Belum diisi--</span>
@@ -19,18 +20,25 @@ export default function Statistics({
     dataGuruMapel = [],
 }) {
     const [activeTab, setActiveTab] = useState("siswa");
-    console.log(dataJadwal);
     const STATS = [
         { value: totalGuru, decimals: 0, suffix: "+", label: "Total Guru" },
         { value: totalSiswa, decimals: 0, suffix: "+", label: "Total Siswa" },
         { value: totalMapel, decimals: 0, suffix: "", label: "Mata Pelajaran" },
     ];
+    const [selectedKelas, setSelectedKelas] = useState("");
 
     const TABS = [
         { id: "siswa", label: "Daftar Siswa" },
         { id: "guru", label: "Daftar Guru" },
         { id: "jadwal", label: "Jadwal Mengajar" },
     ];
+
+    const ambilkelas = [...new Set(dataSiswa.map((item) => item.nama_kelas))];
+
+    const buatOption = ambilkelas.map((item) => ({
+        value: item,
+        label: item,
+    }));
 
     const columnsSiswa = [
         {
@@ -158,10 +166,15 @@ export default function Statistics({
         [],
     );
 
-    const opsiGuru = dataGuru.map((g) => ({
-        value: g.id, // Sesuaikan dengan primary key/id guru Anda
-        label: g.nama_guru, // Sesuaikan dengan kolom nama guru Anda
-    }));
+    const filterKelas = (value) => {
+        if (value === "") {
+            return dataSiswa;
+        }
+
+        return dataSiswa.filter((item) => item.nama_kelas === value);
+    };
+
+    console.log(filterKelas("X-1"));
     return (
         <>
             {/* ===== Counter ===== */}
@@ -217,11 +230,28 @@ export default function Statistics({
                     </h3>
                     <div className="bg-white rounded-2xl p-5 border border-primary-200 shadow-[0_20px_40px_-24px_rgba(5,150,105,0.4)] overflow-x-auto">
                         {activeTab === "siswa" && (
-                            <DataTable
-                                columns={columnsSiswa}
-                                data={dataSiswa}
-                                searchable={true}
-                            />
+                            <div>
+                                <div className="grid col-span-1 mb-2">
+                                    <AppSelect
+                                        options={buatOption}
+                                        onChange={(option) =>
+                                            setSelectedKelas(
+                                                option ? option?.value : "",
+                                            )
+                                        }
+                                        placeholder="-- Pilih Kelas --"
+                                        isSearchable={true}
+                                        menuPortalTarget={document.body}
+                                        className="w-full text-xs"
+                                        classNamePrefix="react-select"
+                                    />
+                                </div>
+                                <DataTable
+                                    columns={columnsSiswa}
+                                    data={filterKelas(selectedKelas)}
+                                    searchable={true}
+                                />
+                            </div>
                         )}
                         {activeTab === "guru" && (
                             <DataTable

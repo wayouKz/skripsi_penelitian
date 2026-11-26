@@ -16,7 +16,8 @@ class Pdf extends Controller
         $instansi = $this->infoInstansi();
         $tahun_ajaran_id = $request->input('tahun_ajaran_id');
         $kelas = $request->input('kelas_id');
-
+        $mapel = $request->input('mapel_id');
+        $guru = $request->input('guru_id');
         $tahunAjaran = DB::table('m_tahun_ajarans')->where('id', $tahun_ajaran_id)->first();
         $namaTahunAjaran = $tahunAjaran ? $tahunAjaran->tahun_ajaran : 'Unknown';
         $semester = $tahunAjaran ? $tahunAjaran->semester : 'Unknown';
@@ -31,6 +32,12 @@ class Pdf extends Controller
         ->where('t_jadwals.tahun_ajaran_id', $tahun_ajaran_id)
         ->when($kelas && $kelas !== 'all', function ($query) use ($kelas) {
             return $query->where('t_jadwals.kelas_id', $kelas);
+        })
+        ->when($mapel && $mapel !== 'all', function($query) use ($mapel) {
+            return $query->where('t_jadwals.mapel_id', $mapel);
+        })
+        ->when($guru && $guru !== 'all', function($query) use ($guru) {
+            return $query->where('t_list_gurus.guru_id',$guru);
         })
         ->get();
         // dd($jadwal);

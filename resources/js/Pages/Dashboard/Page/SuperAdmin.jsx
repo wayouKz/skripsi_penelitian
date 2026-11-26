@@ -185,7 +185,7 @@ export default function SuperAdmin({ user, tglStr, total }) {
                             </div>
                         </div>
                         <div className="pt-3 border-t border-primary-700/50 flex justify-between items-center">
-                            <div className="text-[10px] text-primary-400 flex items-center gap-1.5">
+                            <div className="text-[10px] text-white flex items-center gap-1.5">
                                 <i className="fa-solid fa-server"></i>
                                 <span>Terkoneksi</span>
                             </div>

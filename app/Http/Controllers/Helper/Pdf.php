@@ -13,6 +13,7 @@ class Pdf extends Controller
 
     public function jadwal(Request $request)
     {
+        
         $instansi = $this->infoInstansi();
         $tahun_ajaran_id = $request->input('tahun_ajaran_id');
         $kelas = $request->input('kelas_id');

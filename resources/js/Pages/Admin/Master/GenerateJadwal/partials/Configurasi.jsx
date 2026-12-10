@@ -1,21 +1,10 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import Select from "react-select";
 import ProsesViewJadwal from "./component/ProsesViewJadwal";
-import {
-    AlertCircle,
-    CalendarDays,
-    ClipboardCopy,
-    ClipboardCopyIcon,
-    Clock,
-    Library,
-    Play,
-    Plus,
-    Search,
-    Sliders,
-    Sun,
-    Trash2,
-} from "lucide-react";
+import { AlertCircle, Library, Play, Search, Sun } from "lucide-react";
 import SlotWaktu from "./grid/SlotWaktu";
+import AppSelect from "@/Components/AppSelect";
+
 export default function Configurasi({
     tahunAjaranList,
     selectedTahunAjaran,
@@ -46,6 +35,7 @@ export default function Configurasi({
     const [pop, setpop] = useState(50);
     const [gen, setgen] = useState(500);
     const [selectedMapelFilter, setSelectedMapelFilter] = useState(null);
+    const isCancelledRef = useRef(false);
 
     const daftarHari = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat"];
 
@@ -58,6 +48,7 @@ export default function Configurasi({
         return initialState;
     });
     const [liveLogs, setLiveLogs] = useState([]);
+
     const togglePrioritasKelas = (mapel_id, nip, guru_id, kelas_id) => {
         const key = `${mapel_id}_${nip}_${guru_id}_${kelas_id}`;
 
@@ -69,7 +60,7 @@ export default function Configurasi({
             setSelectedPrioritas([...selectedPrioritas, key]);
         }
     };
-    console.log("selectedPrioritas", selectedPrioritas);
+
     const handlePilihMapel = (mapelId) => {
         if (selectedMapelFilter === mapelId) {
             setSelectedMapelFilter(null);
@@ -150,7 +141,10 @@ export default function Configurasi({
             return;
         }
 
-        if (slotsPerHari.length === 0) {
+        const semuaSlotKosong = Object.values(slotsPerHari).every(
+            (slots) => !slots || slots.length === 0,
+        );
+        if (semuaSlotKosong) {
             alert("Sesi waktu belajar tidak boleh kosong!");
             return;
         }
@@ -162,159 +156,135 @@ export default function Configurasi({
                 kelas_id: Number(kelas_id),
                 mapel_id: Number(mapel),
                 guru_id: Number(guru_id),
+                hari: selectedHari[item]?.value || null,
             };
         });
 
-        const payloadData = {
+        const initialPayload = {
             tahun_ajaran_id: Number(selectedTahunAjaran),
             prioritas_pagi: formatPrioritas,
             populasi: pop,
-            generasi: gen,
+            max_generasi: gen,
             slot_waktu: slotsPerHari,
+            batch_size: 5, // Jalankan 15 generasi per batch HTTP request
         };
 
+        isCancelledRef.current = false;
         setProgress(0);
         setGeneration(0);
         setFitness(0);
+        setLiveLogs([]);
         setLogs([
             "[Sistem] Menghubungkan ke server dan menginisialisasi populasi awal...",
         ]);
         setIsGenerating(true);
-        // setActiveTab("proses");
         setOpenView(true);
 
+        const csrfToken = document
+            .querySelector('meta[name="csrf-token"]')
+            ?.getAttribute("content");
+
+        let currentBatchId = null;
+        let isFinished = false;
+
         try {
-            const csrfToken = document
-                .querySelector('meta[name="csrf-token"]')
-                ?.getAttribute("content");
+            while (!isFinished && !isCancelledRef.current) {
+                // Batch pertama kirim full payload; batch berikutnya cukup kirim batch_id
+                const requestBody = currentBatchId
+                    ? { batch_id: currentBatchId, batch_size: 5 }
+                    : initialPayload;
 
-            const response = await fetch(
-                route("master.generate-jadwal.store"),
-                {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json",
-                        Accept: "text/event-stream",
-                        "X-CSRF-TOKEN": csrfToken,
+                const response = await fetch(
+                    route("master.generate-jadwal.store"),
+                    {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                            Accept: "application/json",
+                            "X-CSRF-TOKEN": csrfToken,
+                        },
+                        credentials: "same-origin",
+                        body: JSON.stringify(requestBody),
                     },
-                    credentials: "same-origin",
-                    body: JSON.stringify(payloadData),
-                },
-            );
+                );
 
-            if (!response.ok)
-                throw new Error(`HTTP error! status: ${response.status}`);
-            if (!response.body)
-                throw new Error("ReadableStream tidak didukung browser.");
+                const parsedData = await response.json();
 
-            const reader = response.body.getReader();
-            const decoder = new TextDecoder("utf-8");
-            let chunkBuffer = "";
+                if (!response.ok || parsedData.type === "error") {
+                    throw new Error(
+                        parsedData.message ||
+                            `HTTP error! status: ${response.status}`,
+                    );
+                }
 
-            // Variabel untuk Throttling (mengatur jeda render UI agar tidak lag)
-            let lastRenderTime = 0;
-            const RENDER_INTERVAL = 150; // Update UI setiap 150ms (bisa disesuaikan)
-            while (true) {
-                const { value, done } = await reader.read();
-                if (done) break;
+                currentBatchId = parsedData.batch_id;
 
-                chunkBuffer += decoder.decode(value, { stream: true });
-                const lines = chunkBuffer.split("\n\n");
-                chunkBuffer = lines.pop();
+                // 1. Update kromosom jika ada rekor baru di batch ini atau saat selesai
+                const kromosomBaru =
+                    parsedData.kromosom || parsedData.best_kromosom;
+                if (kromosomBaru && Object.keys(kromosomBaru).length > 0) {
+                    setNewKromosom(kromosomBaru);
+                }
 
-                for (const line of lines) {
-                    if (line.startsWith("data: ")) {
-                        try {
-                            const parsedData = JSON.parse(
-                                line.replace("data: ", "").trim(),
-                            );
+                // 2. Tangkap log evolusi dari batch ini
+                if (
+                    Array.isArray(parsedData.logs) &&
+                    parsedData.logs.length > 0
+                ) {
+                    setLiveLogs((prevLogs) => [
+                        ...prevLogs,
+                        ...parsedData.logs,
+                    ]);
+                }
 
-                            // 1. UPDATE KROMOSOM JIKA ADA DI EVENT APA PUN
-                            if (
-                                parsedData.kromosom &&
-                                Object.keys(parsedData.kromosom).length > 0
-                            ) {
-                                setNewKromosom(parsedData.kromosom);
-                            }
+                // 3. Tangkap progress atau selesai
+                if (parsedData.type === "progress") {
+                    const maxGen = parsedData.max_generation || gen;
+                    setGeneration(parsedData.generation);
 
-                            // 2. TANGKAP LOG
-                            if (parsedData.type === "log_update") {
-                                if (parsedData.log) {
-                                    setLiveLogs((prevLogs) => [
-                                        ...prevLogs,
-                                        parsedData.log,
-                                    ]);
-                                }
-                            }
-                            // 3. TANGKAP PROGRESS & NEW_BEST
-                            else if (
-                                parsedData.type === "progress" ||
-                                parsedData.type === "new_best"
-                            ) {
-                                const now = Date.now();
-                                const isDone =
-                                    parsedData.generation >=
-                                    payloadData.generasi;
-
-                                setGeneration(parsedData.generation);
-                                if (parsedData.fitness !== undefined) {
-                                    setFitness(
-                                        Number(parsedData.fitness).toFixed(3),
-                                    );
-                                }
-                                setProgress(
-                                    Math.min(
-                                        Math.round(
-                                            (parsedData.generation /
-                                                payloadData.generasi) *
-                                                100,
-                                        ),
-                                        98,
-                                    ),
-                                );
-
-                                if (
-                                    now - lastRenderTime > RENDER_INTERVAL ||
-                                    isDone ||
-                                    parsedData.type === "new_best"
-                                ) {
-                                    lastRenderTime = now;
-                                    if (parsedData.message) {
-                                        setLogs((prev) =>
-                                            [parsedData.message, ...prev].slice(
-                                                0,
-                                                5,
-                                            ),
-                                        );
-                                    }
-                                }
-                            } else if (parsedData.type === "done") {
-                                setProgress(100);
-                                setGeneration(payloadData.generasi);
-                                setIsGenerating(false);
-                                setTimeout(() => setActiveTab("hasil"), 1500);
-                                fetchDataAwal();
-                            } else if (parsedData.type === "error") {
-                                setLogs((prev) =>
-                                    [
-                                        `[Error] ${parsedData.message}`,
-                                        ...prev,
-                                    ].slice(0, 5),
-                                );
-                                setIsGenerating(false);
-                            }
-                        } catch (e) {
-                            console.error("Gagal parsing SSE:", e);
-                        }
+                    if (parsedData.fitness !== undefined) {
+                        setFitness(Number(parsedData.fitness).toFixed(3));
                     }
+
+                    setProgress(
+                        Math.min(
+                            Math.round((parsedData.generation / maxGen) * 100),
+                            98,
+                        ),
+                    );
+
+                    if (parsedData.message) {
+                        setLogs((prev) =>
+                            [parsedData.message, ...prev].slice(0, 5),
+                        );
+                    }
+                } else if (parsedData.type === "done") {
+                    isFinished = true;
+                    setProgress(100);
+                    setGeneration(parsedData.generation ?? gen);
+
+                    if (parsedData.fitness !== undefined) {
+                        setFitness(Number(parsedData.fitness).toFixed(3));
+                    }
+
+                    if (parsedData.message) {
+                        setLogs((prev) =>
+                            [parsedData.message, ...prev].slice(0, 5),
+                        );
+                    }
+
+                    setIsGenerating(false);
+                    setTimeout(() => setActiveTab("hasil"), 1500);
+                    fetchDataAwal();
                 }
             }
         } catch (err) {
-            setLogs((prev) => [
-                `[Error Server] Terjadi kegagalan: ${err.message}`,
-                ...prev,
-            ]);
-            setResetButton(true);
+            setLogs((prev) =>
+                [
+                    `[Error Server] Terjadi kegagalan: ${err.message}`,
+                    ...prev,
+                ].slice(0, 5),
+            );
             setIsGenerating(false);
         }
     };
@@ -369,11 +339,25 @@ export default function Configurasi({
         }),
     };
 
+    const hari = [
+        { label: "Senin", value: "Senin" },
+        { label: "Selasa", value: "Selasa" },
+        { label: "Rabu", value: "Rabu" },
+        { label: "Kamis", value: "Kamis" },
+        { label: "Jumat", value: "Jumat" },
+    ];
+    const [selectedHari, setSelectedHari] = useState({});
+
+    const handleChangeHari = (keyPrioritas, value) => {
+        setSelectedHari((prev) => ({
+            ...prev,
+            [keyPrioritas]: value,
+        }));
+    };
+
     return (
         <>
             <div className="space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-500">
-                {/* Header / Pemilihan Tahun Ajaran */}
-
                 {selectedTahunAjaran && historyJadwal?.length > 0 && (
                     <div className="flex items-center gap-2.5 p-3 bg-amber-50 border border-amber-200 rounded-xl shadow-sm">
                         <div className="p-1.5 bg-amber-100 rounded-lg shrink-0">
@@ -389,7 +373,6 @@ export default function Configurasi({
 
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
                     <div className="space-y-4">
-                        {/* Pengaturan Sesi Waktu */}
                         <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
                             <SlotWaktu
                                 daftarHari={daftarHari}
@@ -399,7 +382,6 @@ export default function Configurasi({
                         </div>
                     </div>
 
-                    {/* Section Prioritas Pagi & Filter Mapel */}
                     <div className="lg:col-span-2 bg-white p-4 rounded-xl border border-gray-200 shadow-sm flex flex-col">
                         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-3 border-b border-gray-100 pb-3">
                             <div className="flex items-center gap-2.5">
@@ -434,7 +416,6 @@ export default function Configurasi({
                                 className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border-gray-300 focus:ring-2 focus:ring-primary-500 bg-gray-50 font-medium placeholder:text-gray-400"
                             />
 
-                            {/* Tombol Filter Mapel (Flex Row Layout) */}
                             <div className="w-full flex items-center gap-2 mt-2">
                                 <div className="flex-grow">
                                     <Select
@@ -526,7 +507,6 @@ export default function Configurasi({
                                                             {guru.total_jam} Jam
                                                         </span>
                                                     </div>
-
                                                     <div className="flex flex-wrap gap-1.5">
                                                         {guru.detail_kelas.map(
                                                             (kelas) => {
@@ -540,46 +520,86 @@ export default function Configurasi({
                                                                     );
 
                                                                 return (
-                                                                    <label
+                                                                    <div
                                                                         key={
                                                                             keyPrioritas
                                                                         }
-                                                                        className={`flex items-center gap-1.5 px-2 py-1 rounded-lg border text-[11px] cursor-pointer transition-all ${
+                                                                        className={`flex items-center gap-1.5 px-2 py-1 rounded-lg border text-[11px] transition-all ${
                                                                             isChecked
                                                                                 ? "bg-primary-100 border-primary-300 text-primary-800 font-bold shadow-sm"
                                                                                 : "bg-white border-gray-200 text-gray-600 hover:border-primary-300 hover:bg-primary-50/30"
                                                                         }`}
                                                                     >
-                                                                        <input
-                                                                            type="checkbox"
-                                                                            className="w-3 h-3 text-primary-600 border-gray-300 rounded focus:ring-primary-500 cursor-pointer"
-                                                                            checked={
-                                                                                isChecked ||
-                                                                                false
-                                                                            }
-                                                                            onChange={() =>
-                                                                                togglePrioritasKelas(
-                                                                                    mapelObj.id,
-                                                                                    guru.nip,
-                                                                                    guru.guru_id,
-                                                                                    kelas.kelas_id,
-                                                                                )
-                                                                            }
-                                                                        />
-                                                                        <span>
-                                                                            Kelas{" "}
-                                                                            {
-                                                                                kelas.nama_kelas
-                                                                            }{" "}
-                                                                            <span className="opacity-60 text-[10px]">
-                                                                                (
-                                                                                {
-                                                                                    kelas.beban_jam
+                                                                        <label className="flex items-center gap-1.5 cursor-pointer">
+                                                                            <input
+                                                                                type="checkbox"
+                                                                                className="w-3 h-3 text-primary-600 border-gray-300 rounded focus:ring-primary-500 cursor-pointer"
+                                                                                checked={
+                                                                                    isChecked ||
+                                                                                    false
                                                                                 }
-                                                                                j)
+                                                                                onChange={() =>
+                                                                                    togglePrioritasKelas(
+                                                                                        mapelObj.id,
+                                                                                        guru.nip,
+                                                                                        guru.guru_id,
+                                                                                        kelas.kelas_id,
+                                                                                    )
+                                                                                }
+                                                                            />
+                                                                            <span>
+                                                                                Kelas{" "}
+                                                                                {
+                                                                                    kelas.nama_kelas
+                                                                                }{" "}
+                                                                                <span className="opacity-60 text-[10px]">
+                                                                                    (
+                                                                                    {
+                                                                                        kelas.beban_jam
+                                                                                    }
+                                                                                    j)
+                                                                                </span>
                                                                             </span>
-                                                                        </span>
-                                                                    </label>
+                                                                        </label>
+
+                                                                        {isChecked && (
+                                                                            <div
+                                                                                className="ml-1 min-w-[110px]"
+                                                                                onClick={(
+                                                                                    e,
+                                                                                ) =>
+                                                                                    e.stopPropagation()
+                                                                                }
+                                                                            >
+                                                                                <AppSelect
+                                                                                    menuPortalTarget={
+                                                                                        document.body
+                                                                                    }
+                                                                                    value={
+                                                                                        selectedHari?.[
+                                                                                            keyPrioritas
+                                                                                        ] ||
+                                                                                        null
+                                                                                    }
+                                                                                    onChange={(
+                                                                                        selectedOption,
+                                                                                    ) =>
+                                                                                        handleChangeHari(
+                                                                                            keyPrioritas,
+                                                                                            selectedOption,
+                                                                                        )
+                                                                                    }
+                                                                                    options={
+                                                                                        hari
+                                                                                    }
+                                                                                    placeholder="[Pilih Hari]"
+                                                                                    styles={
+                                                                                        customSelectStyles
+                                                                                    }
+                                                                                />
+                                                                            </div>
+                                                                        )}
+                                                                    </div>
                                                                 );
                                                             },
                                                         )}
@@ -595,10 +615,12 @@ export default function Configurasi({
                             <button
                                 onClick={handleStartGA}
                                 disabled={
+                                    isGenerating ||
                                     listMapelGuru.length === 0 ||
                                     !selectedTahunAjaran
                                 }
                                 className={`flex items-center gap-1.5 font-black px-4 py-2 rounded-xl transition-all duration-300 text-xs shadow-sm ${
+                                    isGenerating ||
                                     listMapelGuru.length === 0 ||
                                     !selectedTahunAjaran
                                         ? "bg-gray-200 text-gray-400 cursor-not-allowed shadow-none"
@@ -606,7 +628,9 @@ export default function Configurasi({
                                 }`}
                             >
                                 <Play size={14} fill="currentColor" />
-                                MULAI PROSES ALGORITMA
+                                {isGenerating
+                                    ? "SEDANG MEMPROSES..."
+                                    : "MULAI PROSES ALGORITMA"}
                             </button>
                         </div>
                     </div>

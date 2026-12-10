@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\SlotWaktu;
 use App\Services\GeneticAlgorithmService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
@@ -17,173 +18,193 @@ class JadwalController extends Controller
     }
 
     public function generate(Request $request)
-        {
-            ini_set('max_execution_time', 0);
-            set_time_limit(0);
-            ini_set('memory_limit', '1024M');
-            $params = $request->all();
-            $slotWaktu = $request->input('slot_waktu', []);
-            $prioritasPagi = $request->input('prioritas_pagi', []);
-            $guruMapels = DB::table('t_list_guru_mapels')
-                ->leftJoin('t_list_gurus', function ($join) use ($params) {
-                    $join->on('t_list_guru_mapels.t_list_guru_id', '=', 't_list_gurus.id')
-                        ->where('t_list_gurus.tahun_ajaran_id', $params['tahun_ajaran_id']);
-                })
-                ->leftJoin('m_mapels', 't_list_guru_mapels.mapel_id', '=', 'm_mapels.id')
-                ->leftJoin('m_gurus', 't_list_gurus.guru_id', '=', 'm_gurus.id')
-                ->select(
-                    't_list_gurus.guru_id',
-                    't_list_guru_mapels.id',
-                    't_list_guru_mapels.nip',
-                    't_list_guru_mapels.mapel_id',
-                    't_list_guru_mapels.beban_jam',
-                    't_list_gurus.id as t_list_guru_id',
-                    't_list_gurus.kelas_id',
-                    'm_mapels.nama_mapel',
-                    'm_gurus.nama_guru'
-                )
-                ->whereNotNull('t_list_gurus.kelas_id')
-                ->distinct()
-                ->get();
-            $guruMapels = $guruMapels->map(function ($item) use ($prioritasPagi) {
-                $item->is_prioritas_pagi = false;
-                $item->nama_guru = $item->nama_guru ?? 'None';
-                $item->nama_mapel = $item->nama_mapel ?? 'Unknown Mapel';
+    {
+        ini_set('max_execution_time', 120);
+        set_time_limit(120);
+        ini_set('memory_limit', '1024M');
 
-                foreach ($prioritasPagi as $p) {
-                    if ($item->nip === $p['nip'] && $item->kelas_id === (int)$p['kelas_id']) {
-                        $item->is_prioritas_pagi = true;
-                        break;
-                    }
-                }
-                return $item;
-            });
-            $kelas = DB::table('m_kelas')->get();
-            return response()->stream(function () use ($params, $guruMapels, $kelas, $prioritasPagi) {
-                ini_set('zlib.output_compression', 'Off');
-                if (function_exists('apache_setenv')) {
-                    apache_setenv('no-gzip', '1');
-                }
-                while (ob_get_level() > 0) {
-                    ob_end_flush();
-                }
-                flush();
-                try {
-                    Log::info('Mulai proses Generate Jadwal (GA).', [
-                        'tahun_ajaran_id' => $params['tahun_ajaran_id'] ?? null
-                    ]);
+        $batchId = $request->input('batch_id');
+        $batchSize = (int) $request->input('batch_size', 15);
 
-                    echo "data: " . json_encode([
-                        'type' => 'progress',
-                        'generation' => 0,
-                        'fitness' => 0,
-                        'message' => 'Memulai inisialisasi populasi awal...'
-                    ]) . "\n\n";
-                    flush();
+        try {
+            // 1. Batch Pertama: siapkan UUID, query data master sekali saja, dan simpan ke Cache
+            if (empty($batchId)) {
+                $batchId = (string) Str::uuid();
+                $params = $request->all();
+                $prioritasPagi = $request->input('prioritas_pagi', []);
 
-                    $waktuMulai = microtime(true);
-                    $gaEngine = new GeneticAlgorithmService($params, $guruMapels, $kelas, $prioritasPagi);
+                Log::info('Mulai proses Generate Jadwal Batch (GA).', [
+                    'batch_id'        => $batchId,
+                    'tahun_ajaran_id' => $params['tahun_ajaran_id'] ?? null,
+                ]);
 
-                    $gaEngine->onGenerationComplete = function($generasi, $fitness) {
-                        echo "data: " . json_encode([
-                            'type' => 'progress',
-                            'generation' => $generasi,
-                            'fitness' => $fitness
-                        ]) . "\n\n";
-                        flush();
-                    };
-                    $gaEngine->onNewBest = function($generasi, $fitness, $kromosom) {
-                        echo "data: " . json_encode([
-                            'type' => 'new_best',
-                            'generation' => $generasi,
-                            'fitness' => $fitness,
-                            'kromosom' => $kromosom
+                $guruMapels = DB::table('t_list_guru_mapels')
+                    ->leftJoin('t_list_gurus', function ($join) use ($params) {
+                        $join->on('t_list_guru_mapels.t_list_guru_id', '=', 't_list_gurus.id')
+                            ->where('t_list_gurus.tahun_ajaran_id', $params['tahun_ajaran_id']);
+                    })
+                    ->leftJoin('m_mapels', 't_list_guru_mapels.mapel_id', '=', 'm_mapels.id')
+                    ->leftJoin('m_gurus', 't_list_gurus.guru_id', '=', 'm_gurus.id')
+                    ->select(
+                        't_list_gurus.guru_id',
+                        't_list_guru_mapels.id',
+                        't_list_guru_mapels.nip',
+                        't_list_guru_mapels.mapel_id',
+                        't_list_guru_mapels.beban_jam',
+                        't_list_gurus.id as t_list_guru_id',
+                        't_list_gurus.kelas_id',
+                        'm_mapels.nama_mapel',
+                        'm_gurus.nama_guru'
+                    )
+                    ->whereNotNull('t_list_gurus.kelas_id')
+                    ->distinct()
+                    ->get();
 
-                        ]) . "\n\n";
-                        flush();
-                    };
+                $guruMapels = $guruMapels->map(function ($item) use ($prioritasPagi) {
+                    $item->is_prioritas_pagi = false;
+                    $item->nama_guru = $item->nama_guru ?? 'None';
+                    $item->nama_mapel = $item->nama_mapel ?? 'Unknown Mapel';
 
-                    $gaEngine->onLog = function($logData) {
-                        echo "data: " . json_encode([
-                            'type' => 'log_update',
-                            'log'  => $logData
-                        ]) . "\n\n";
-                        flush();
-                    };
-                    $hasil = $gaEngine->generate();
-                    $durasi = round(microtime(true) - $waktuMulai, 2);
-
-                    if (!empty($hasil['jadwal'])) {
-                        echo "data: " . json_encode([
-                            'type' => 'progress',
-                            'message' => 'Proses algoritma selesai, menyimpan jadwal ke database...'
-                        ]) . "\n\n";
-                        flush();
-
-                        DB::beginTransaction();
-                        DB::table('t_jadwals')->where('tahun_ajaran_id', $params['tahun_ajaran_id'])->delete();
-
-                        $insert = [];
-                        $now = now();
-                        $kodeJadwalPerBlock = [];
-
-                        foreach ($hasil['jadwal'] as $jadwal) {
-                            $blockKey = $jadwal['t_list_guru_mapel_id'] . '-' . $jadwal['kelas_id'] . '-' . $jadwal['mapel_id'];
-
-                            if (!isset($kodeJadwalPerBlock[$blockKey])) {
-                                $kodeJadwalPerBlock[$blockKey] = 'JDWL-' . strtoupper(Str::random(10));
-                            }
-
-                            $insert[] = [
-                                'kode_jadwal'          => $kodeJadwalPerBlock[$blockKey],
-                                'tahun_ajaran_id'      => $params['tahun_ajaran_id'],
-                                'hari'                 => $jadwal['hari'],
-                                'jam_mulai'            => $jadwal['jam_mulai'],
-                                'jam_selesai'          => $jadwal['jam_selesai'],
-                                'kelas_id'             => $jadwal['kelas_id'],
-                                'mapel_id'             => $jadwal['mapel_id'],
-                                't_list_guru_mapel_id' => $jadwal['t_list_guru_mapel_id'],
-                                'created_at'           => $now,
-                                'updated_at'           => $now,
-                            ];
+                    foreach ($prioritasPagi as $p) {
+                        if ($item->nip === $p['nip'] && $item->kelas_id === (int) $p['kelas_id']) {
+                            $item->is_prioritas_pagi = true;
+                            break;
                         }
-
-                        $chunks = array_chunk($insert, 500);
-                        foreach ($chunks as $chunk) {
-                            DB::table('t_jadwals')->insert($chunk);
-                        }
-                        DB::commit();
-                        echo "data: " . json_encode([
-                            'type' => 'done',
-                            'message' => "Berhasil! Waktu eksekusi: $durasi detik.",
-                            'best_kromosom' => $hasil['best_kromosom'] ?? []
-                        ]) . "\n\n";
-                        flush();
-
-                    } else {
-                        Log::warning('Jadwal gagal dibuat (array jadwal kosong).');
-                        echo "data: " . json_encode([
-                            'type' => 'error',
-                            'message' => 'Algoritma selesai tetapi gagal menghasilkan jadwal.'
-                        ]) . "\n\n";
-                        flush();
                     }
-                } catch (\Exception $e) {
-                    if (DB::transactionLevel() > 0) {
-                        DB::rollBack();
-                    }
-                    $detailError = $e->getMessage() . ' di baris ' . $e->getLine() . ' pada ' . basename($e->getFile());
-                    Log::error('Critical Error Generate Jadwal: ' . $e->getMessage());
+                    return $item;
+                });
 
-                    echo "data: " . json_encode(['type' => 'error', 'message' => "Terjadi Kesalahan: $detailError"]) . "\n\n";
-                    flush();
+                $kelas = DB::table('m_kelas')->get();
+
+                $masterData = [
+                    'params'        => $params,
+                    'guruMapels'    => $guruMapels,
+                    'kelas'         => $kelas,
+                    'prioritasPagi' => $prioritasPagi,
+                ];
+
+                Cache::put("ga_master_{$batchId}", $masterData, 900);
+                $savedState = null;
+            } else {
+                // 2. Batch Lanjutan: ambil data master & state populasi dari Cache
+                $masterData = Cache::get("ga_master_{$batchId}");
+                $savedState = Cache::get("ga_state_{$batchId}");
+
+                if (!$masterData || !$savedState) {
+                    return response()->json([
+                        'type'    => 'error',
+                        'message' => 'Sesi batch tidak ditemukan atau sudah kedaluwarsa. Silakan mulai ulang.'
+                    ], 404);
                 }
-            }, 200, [
-                'Content-Type' => 'text/event-stream',
-                'Cache-Control' => 'no-cache, must-revalidate',
-                'Connection' => 'keep-alive',
-                'X-Accel-Buffering' => 'no',
-            ]);
+            }
+
+            $params = $masterData['params'];
+            $gaEngine = new GeneticAlgorithmService(
+                $params,
+                $masterData['guruMapels'],
+                $masterData['kelas'],
+                $masterData['prioritasPagi']
+            );
+
+            // Jalankan 1 batch (default 15 generasi)
+            $hasil = $gaEngine->generateBatch($savedState, $batchSize);
+
+            // 3. Jika belum selesai, simpan state ke Cache & kirim progress ke Frontend
+            if (!$hasil['is_finished']) {
+                Cache::put("ga_state_{$batchId}", $hasil['state'], 900);
+
+                return response()->json([
+                    'type'           => 'progress',
+                    'batch_id'       => $batchId,
+                    'generation'     => $hasil['generasi'],
+                    'max_generation' => $hasil['max_generasi'],
+                    'fitness'        => $hasil['fitness_terbaik'],
+                    'elapsed'        => $hasil['elapsed_total'],
+                    'new_best'       => $hasil['new_best_found'],
+                    'kromosom'       => $hasil['best_kromosom'],
+                    'logs'           => $hasil['logs'],
+                    'message'        => "Memproses generasi ke-{$hasil['generasi']} (Fitness: {$hasil['fitness_terbaik']})..."
+                ]);
+            }
+
+            // 4. Jika selesai, simpan jadwal final ke tabel t_jadwals
+            if (!empty($hasil['jadwal'])) {
+                DB::beginTransaction();
+                DB::table('t_jadwals')->where('tahun_ajaran_id', $params['tahun_ajaran_id'])->delete();
+
+                $insert = [];
+                $now = now();
+                $kodeJadwalPerBlock = [];
+
+                foreach ($hasil['jadwal'] as $jadwal) {
+                    $blockKey = $jadwal['t_list_guru_mapel_id'] . '-' . $jadwal['kelas_id'] . '-' . $jadwal['mapel_id'];
+
+                    if (!isset($kodeJadwalPerBlock[$blockKey])) {
+                        $kodeJadwalPerBlock[$blockKey] = 'JDWL-' . strtoupper(Str::random(10));
+                    }
+
+                    $insert[] = [
+                        'kode_jadwal'          => $kodeJadwalPerBlock[$blockKey],
+                        'tahun_ajaran_id'      => $params['tahun_ajaran_id'],
+                        'hari'                 => $jadwal['hari'],
+                        'jam_mulai'            => $jadwal['jam_mulai'],
+                        'jam_selesai'          => $jadwal['jam_selesai'],
+                        'kelas_id'             => $jadwal['kelas_id'],
+                        'mapel_id'             => $jadwal['mapel_id'],
+                        't_list_guru_mapel_id' => $jadwal['t_list_guru_mapel_id'],
+                        'created_at'           => $now,
+                        'updated_at'           => $now,
+                    ];
+                }
+
+                $chunks = array_chunk($insert, 500);
+                foreach ($chunks as $chunk) {
+                    DB::table('t_jadwals')->insert($chunk);
+                }
+                DB::commit();
+
+                Cache::forget("ga_state_{$batchId}");
+                Cache::forget("ga_master_{$batchId}");
+
+                return response()->json([
+                    'type'           => 'done',
+                    'batch_id'       => $batchId,
+                    'generation'     => $hasil['generasi'],
+                    'max_generation' => $hasil['max_generasi'],
+                    'fitness'        => $hasil['fitness_terbaik'],
+                    'elapsed'        => $hasil['elapsed_total'],
+                    'message'        => "Berhasil! ({$hasil['stop_reason']}) Waktu eksekusi: {$hasil['elapsed_total']} detik.",
+                    'best_kromosom'  => $hasil['best_kromosom'] ?? [],
+                    'logs'           => $hasil['logs'],
+                ]);
+            }
+
+            Cache::forget("ga_state_{$batchId}");
+            Cache::forget("ga_master_{$batchId}");
+            Log::warning('Jadwal gagal dibuat (array jadwal kosong).');
+
+            return response()->json([
+                'type'    => 'error',
+                'message' => 'Algoritma selesai tetapi gagal menghasilkan jadwal.'
+            ], 422);
+
+        } catch (\Exception $e) {
+            if (DB::transactionLevel() > 0) {
+                DB::rollBack();
+            }
+            if (!empty($batchId)) {
+                Cache::forget("ga_state_{$batchId}");
+                Cache::forget("ga_master_{$batchId}");
+            }
+
+            $detailError = $e->getMessage() . ' di baris ' . $e->getLine() . ' pada ' . basename($e->getFile());
+            Log::error('Critical Error Generate Jadwal: ' . $detailError);
+
+            return response()->json([
+                'type'    => 'error',
+                'message' => "Terjadi Kesalahan: $detailError"
+            ], 500);
+        }
     }
 //     public function generate(Request $request)
 // {
@@ -381,6 +402,4 @@ class JadwalController extends Controller
 //     'X-Accel-Buffering' => 'no',
 // ]);
 //     }
-
-
 }

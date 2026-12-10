@@ -9,15 +9,7 @@ const STATUS_BERMASALAH = ["Belum Absen", "Belum Absen / Kosong", "Kosong"];
 const isStatusBermasalah = (status) =>
     STATUS_BERMASALAH.some((s) => status?.includes(s));
 
-const daftarHariKerja = [
-    "Senin",
-    "Selasa",
-    "Rabu",
-    "Kamis",
-    "Jumat",
-    "Sabtu",
-    "Minggu",
-];
+const daftarHariKerja = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat"];
 
 // ─── Helper untuk mendapatkan nama hari ini dalam bahasa Indonesia ──────────
 const getHariIni = () => {
@@ -74,6 +66,16 @@ const isJamAktif = (jamSesi) => {
     return currentTimeStr >= jamMulai;
 };
 
+const getTanggalHariIni = () => {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, "0");
+    const day = String(now.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+};
+
+// Format YYYY-MM-DD bisa dibandingkan langsung sebagai string
+const isTanggalMasaDepan = (tanggal) => tanggal > getTanggalHariIni();
 // ─── Sub-Komponen: Kartu Kandidat Guru AI ──────────────────────────────────
 const KandidatCard = ({ guru, onAssign }) => (
     <div className="bg-white border border-indigo-100 rounded-xl p-3 shadow-sm relative overflow-hidden group hover:border-indigo-300 hover:shadow-md transition-all duration-200">
@@ -143,17 +145,23 @@ export default function MonitoringKBM({ title, onClose, open }) {
 
     // ── Polling: ambil data kelas aktif setiap 5 detik ──
     useEffect(() => {
-        if (open) {
-            setIsLoading(true);
-            getKelasAktif(selectedHari, selectedTanggal);
-            const timer = setInterval(
-                () => getKelasAktif(selectedHari, selectedTanggal),
-                5000,
-            );
-            return () => clearInterval(timer);
-        }
-    }, [open, selectedHari, selectedTanggal]);
+        if (!open) return;
 
+        // Tanggal masa depan: jangan ambil data, kosongkan state
+        if (isTanggalMasaDepan(selectedTanggal)) {
+            setKelasAktif({});
+            setIsLoading(false);
+            return;
+        }
+
+        setIsLoading(true);
+        getKelasAktif(selectedHari, selectedTanggal);
+        const timer = setInterval(
+            () => getKelasAktif(selectedHari, selectedTanggal),
+            5000,
+        );
+        return () => clearInterval(timer);
+    }, [open, selectedHari, selectedTanggal]);
     // ── Deteksi anomali khusus untuk hari yang dipilih (selectedHari) ─────────
     useEffect(() => {
         const anomali = [];
@@ -293,6 +301,10 @@ export default function MonitoringKBM({ title, onClose, open }) {
         return Object.keys(kelasAktif).length === 0;
     }, [kelasAktif]);
 
+    const isBelumBisaDilihat = useMemo(
+        () => isTanggalMasaDepan(selectedTanggal),
+        [selectedTanggal],
+    );
     return (
         <div className="flex flex-col h-full bg-white rounded-xl shadow-lg overflow-hidden">
             {/* ── Header ── */}
@@ -343,13 +355,13 @@ export default function MonitoringKBM({ title, onClose, open }) {
                                             setSelectedHari(hari);
                                             setSelectedTanggal(
                                                 tanggalHariIniPekan,
-                                            ); // Otomatis set tanggal mingguan
+                                            );
                                             setSelectedAnomali(null);
                                             setRekomendasiAI(null);
-                                            setIsLoading(true);
-                                            getKelasAktif(
-                                                hari,
-                                                tanggalHariIniPekan,
+                                            setIsLoading(
+                                                !isTanggalMasaDepan(
+                                                    tanggalHariIniPekan,
+                                                ),
                                             );
                                         }}
                                         className={`text-[10px] font-bold px-2.5 py-1 rounded-md transition-all flex flex-col items-center ${
@@ -363,7 +375,6 @@ export default function MonitoringKBM({ title, onClose, open }) {
                                             className={`text-[8px] font-normal ${isSelected ? "text-white" : "text-primary-400"}`}
                                         >
                                             {tanggalHariIniPekan.slice(5)}{" "}
-                                            {/* Menampilkan format MM-DD agar rapi di tombol */}
                                         </span>
                                     </button>
                                 );
@@ -372,12 +383,29 @@ export default function MonitoringKBM({ title, onClose, open }) {
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                        {isLoading ? (
+                        {isBelumBisaDilihat ? (
+                            // 1. Tanggal masa depan → data belum bisa dilihat
+                            <div className="col-span-full flex flex-col items-center justify-center p-6 text-center bg-white border border-dashed border-amber-300 rounded-xl my-2">
+                                <div className="w-12 h-12 bg-amber-100 text-amber-500 rounded-full flex items-center justify-center mb-3 text-xl shadow-sm">
+                                    <i className="fa-solid fa-lock"></i>
+                                </div>
+                                <h4 className="text-sm font-bold text-amber-700">
+                                    Data Belum Bisa Dilihat
+                                </h4>
+                                <p className="text-xs text-amber-600 max-w-sm mt-1 leading-relaxed">
+                                    Data KBM untuk hari {selectedHari} (
+                                    {selectedTanggal}) baru dapat dilihat pada
+                                    hari tersebut.
+                                </p>
+                            </div>
+                        ) : isLoading ? (
+                            // 2. Loading
                             <>
                                 <SkeletonKelasCard />
                                 <SkeletonKelasCard />
                             </>
                         ) : isKelasEmpty ? (
+                            // 3. Data kosong
                             <div className="col-span-full flex flex-col items-center justify-center p-6 text-center bg-white border border-dashed border-primary-300 rounded-xl my-2">
                                 <div className="w-12 h-12 bg-primary-100 text-primary-400 rounded-full flex items-center justify-center mb-3 text-xl shadow-sm">
                                     <i className="fa-solid fa-calendar-xmark"></i>
@@ -392,6 +420,7 @@ export default function MonitoringKBM({ title, onClose, open }) {
                                 </p>
                             </div>
                         ) : (
+                            // 4. Tampilkan daftar kelas
                             Object.entries(kelasAktif).map(
                                 ([namaKelas, hariObj]) => {
                                     const jadwalHariIni =
@@ -445,21 +474,10 @@ export default function MonitoringKBM({ title, onClose, open }) {
                                                             <div
                                                                 key={`${kls.kode_jadwal ?? namaKelas}-${index}`}
                                                                 role="button"
-                                                                // onClick={() =>
-                                                                //     bermasalah &&
-                                                                //     handleSelectAnomali(
-                                                                //         {
-                                                                //             ...kls,
-                                                                //             nama_kelas:
-                                                                //                 namaKelas,
-                                                                //             hari: selectedHari,
-                                                                //         },
-                                                                //     )
-                                                                // }
                                                                 className={[
                                                                     "p-2.5 rounded-lg border transition-all duration-200",
                                                                     bermasalah
-                                                                        ? "bg-red-50 border-red-200 shadow-sm ring-1 ring-red-100  hover:ring-indigo-300"
+                                                                        ? "bg-red-50 border-red-200 shadow-sm ring-1 ring-red-100 hover:ring-indigo-300"
                                                                         : "bg-white border-primary-200 hover:border-primary-300",
                                                                     isSelected
                                                                         ? "ring-1 ring-indigo-400 border-indigo-300"
@@ -498,7 +516,7 @@ export default function MonitoringKBM({ title, onClose, open }) {
                                                                                 }
                                                                             </span>
 
-                                                                            {/* Tampilkan info tambahan jika ada pengajuan guru pengganti */}
+                                                                            {/* Info guru pengganti jika ada */}
                                                                             {kls.nama_guru_pengganti && (
                                                                                 <span className="text-[9px] text-amber-600 font-medium">
                                                                                     Pengganti:{" "}
@@ -531,16 +549,6 @@ export default function MonitoringKBM({ title, onClose, open }) {
                                                                             {
                                                                                 kls.jam_sesi
                                                                             }
-                                                                        </p>
-                                                                    )}
-
-                                                                    {bermasalah && (
-                                                                        <p className="text-[9px] text-primary-500 font-medium mt-1 flex items-center gap-1 hidden">
-                                                                            Klik
-                                                                            untuk
-                                                                            analisis
-                                                                            AI{" "}
-                                                                            <i className="fa-solid fa-arrow-right animate-pulse"></i>
                                                                         </p>
                                                                     )}
                                                                 </div>

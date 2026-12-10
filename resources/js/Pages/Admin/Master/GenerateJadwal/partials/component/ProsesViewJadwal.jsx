@@ -698,68 +698,77 @@ export default function ProsesViewJadwal({
                 )}
 
                 {/* ======================= INSERT LIVE LOG VIEWER ======================= */}
-                <LiveLogViewer logs={liveLogs} />
-                {/* ====================================================================== */}
+                <div className="flex">
+                    <LiveLogViewer logs={liveLogs} />
+                    {/* ====================================================================== */}
 
-                {/* Legend & Tab Selector Kelas */}
-                <div className="flex flex-col bg-gray-50 border-b border-gray-200 shrink-0">
-                    <div className="flex flex-col gap-2 px-6 py-2.5 border-b border-gray-200/60 text-xs bg-white">
-                        <span className="font-semibold text-gray-500 text-[11px]">
-                            Legend Warna Mata Pelajaran:
-                        </span>
-                        {mapelList.length > 0 && (
-                            <div className="flex items-center gap-2 overflow-x-auto pb-1">
-                                {mapelList.map((mapel) => {
-                                    const style = getSubjectColor(mapel);
-                                    return (
-                                        <div
-                                            key={mapel}
-                                            className="flex items-center gap-1.5 shrink-0 bg-gray-50 px-2.5 py-1 rounded-md border border-gray-200 shadow-2xs"
-                                        >
-                                            <span
-                                                className={`w-3 h-3 rounded-md ${style.bg} border ${style.border} inline-block`}
-                                            ></span>
-                                            <span className="text-gray-800 text-[11px] font-semibold">
-                                                {mapel}
-                                            </span>
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                        )}
-                    </div>
+                    {/* Legend & Tab Selector Kelas */}
+                    {/* Container Kanan (sebelah Live Activity Log) */}
+                    <div className="flex-1 min-w-0 flex flex-col justify-between bg-gray-50 border-b border-gray-200">
+                        {/* Baris Atas: Legend Warna Mata Pelajaran */}
+                        <div className="flex flex-col gap-1.5 px-5 py-2.5 border-b border-gray-200/80 bg-white">
+                            <span className="font-semibold text-gray-500 text-[11px]">
+                                Legend Warna Mata Pelajaran:
+                            </span>
+                            {mapelList.length > 0 && (
+                                <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                                    {mapelList.map((mapel) => {
+                                        const style = getSubjectColor(mapel);
+                                        return (
+                                            <div
+                                                key={mapel}
+                                                className="flex items-center gap-1.5 shrink-0 bg-gray-50 px-2.5 py-1 rounded-md border border-gray-200 shadow-2xs"
+                                            >
+                                                <span
+                                                    className={`w-2.5 h-2.5 rounded-full ${style.bg} border ${style.border} inline-block`}
+                                                ></span>
+                                                <span className="text-gray-800 text-[11px] font-semibold">
+                                                    {mapel}
+                                                </span>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            )}
+                        </div>
 
-                    {kelasIds.length > 0 && (
-                        <div className="flex items-center gap-2 px-6 py-3 overflow-x-auto">
-                            <span className="text-xs font-semibold text-gray-600 mr-2 shrink-0">
+                        {/* Baris Bawah: Pilih Kelas */}
+                        <div className="flex flex-col gap-1.5 px-5 py-2.5 bg-gray-50/70">
+                            <span className="font-semibold text-gray-500 text-[11px]">
                                 Pilih Kelas:
                             </span>
-                            {kelasIds.map((kId) => {
-                                const sampleItem = newKromosom[kId]
-                                    ? Object.values(newKromosom[kId])[0]
-                                    : null;
-                                const labelKelas = sampleItem?.nama_kelas
-                                    ? `${sampleItem.nama_kelas}`
-                                    : `ID: ${kId}`;
+                            {kelasIds.length > 0 && (
+                                <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                                    {kelasIds.map((kId) => {
+                                        const sampleItem = newKromosom[kId]
+                                            ? Object.values(newKromosom[kId])[0]
+                                            : null;
+                                        const labelKelas =
+                                            sampleItem?.nama_kelas
+                                                ? `${sampleItem.nama_kelas}`
+                                                : `ID: ${kId}`;
 
-                                return (
-                                    <button
-                                        key={kId}
-                                        onClick={() => setActiveKelas(kId)}
-                                        className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer shrink-0 ${
-                                            activeKelas === kId
-                                                ? "bg-primary-600 text-white shadow-sm shadow-primary-200"
-                                                : "bg-white border border-gray-300 text-gray-700 hover:bg-gray-100"
-                                        }`}
-                                    >
-                                        {labelKelas}
-                                    </button>
-                                );
-                            })}
+                                        return (
+                                            <button
+                                                key={kId}
+                                                onClick={() =>
+                                                    setActiveKelas(kId)
+                                                }
+                                                className={`px-3 py-1 rounded-md text-xs font-bold transition-all cursor-pointer shrink-0 ${
+                                                    activeKelas === kId
+                                                        ? "bg-primary-600 text-white shadow-sm shadow-primary-200"
+                                                        : "bg-white border border-gray-300 text-gray-700 hover:bg-gray-100"
+                                                }`}
+                                            >
+                                                {labelKelas}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            )}
                         </div>
-                    )}
+                    </div>
                 </div>
-
                 {/* Body / Matriks Tabel Jadwal */}
                 <div className="flex-1 overflow-auto p-6 bg-gray-50">
                     {kelasIds.length > 0 && activeKelas ? (

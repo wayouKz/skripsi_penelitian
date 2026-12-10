@@ -129,7 +129,7 @@ export default function Navbar({ user, onToggle, startTour }) {
                                             Log out
                                         </Link>
                                     </div>
-                                    <div className="py-1 border-t border-gray-100 hidden">
+                                    <div className="py-1 border-t border-gray-100 ">
                                         <button
                                             type="button"
                                             onClick={toggleDevMode}

@@ -1,0 +1,1 @@
+import{j as t}from"./app-CiM4L6E2.js";function m({message:e,className:r="",...s}){return e?t.jsx(t.Fragment,{children:t.jsxs("div",{className:"flex items-start mt-2",children:[t.jsx("i",{className:"fa fa-exclamation-circle text-red-600 me-1 mt-2"}),t.jsx("p",{...s,className:"text-sm text-red-600 "+r,children:e})]})}):null}export{m as I};
